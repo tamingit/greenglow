@@ -90,20 +90,23 @@ Settings use ASP.NET Core names (`Section__Key`) in the environment, and in deve
 
 ## Releases
 
-Publishing a GitHub release from main builds the server image and pushes it to GitHub's container registry. The work is done by [.github/workflows/release.yml](.github/workflows/release.yml). Nothing is deployed: you do that by hand on the server.
+[.github/workflows/release.yml](.github/workflows/release.yml) runs every check, then builds the server image and pushes it to GitHub's container registry, `ghcr.io/tamingit/greenglow`. Nothing is deployed: you do that by hand on the server (see [Running a release](#running-a-release)). Pull requests run the same checks ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+| What | Image tags |
+|---|---|
+| A published release `vX.Y.Z-beta` or `vX.Y.Z-beta.N` | `X.Y.Z-beta.N` and `beta` |
+| A published release `vX.Y.Z` | `X.Y.Z` and `prod` |
+| A push to any branch, main included, such as `feature/login` | the branch name, `feature-login` (`/` becomes `-`), and `preview-sha-<commit>` |
 
 ```bash
 gh release create v1.2.0-beta.1 --target main --prerelease --generate-notes   # beta
 gh release create v1.2.0 --target main --generate-notes                       # prod
+docker pull ghcr.io/tamingit/greenglow:feature-login                          # a branch's latest push
 ```
 
-| Release tag | Image tags |
-|---|---|
-| `vX.Y.Z-beta` or `vX.Y.Z-beta.N` | `ghcr.io/tamingit/greenglow:X.Y.Z-beta.N` and `:beta` |
-| `vX.Y.Z` | `ghcr.io/tamingit/greenglow:X.Y.Z` and `:prod` |
-
 - **Checks first:** every check in `ci/Dockerfile` (`npm run ci`, browser tests included) must pass before anything is pushed.
-- **Refused:** any other tag, and any release whose commit isn't on main. Nothing is built for them.
+- **Refused:** any other release tag, and any release whose commit isn't on main. So is a branch whose name would be a release's tag (`prod`, `beta`, `latest`, `1.2.3`). Nothing is built for them.
+- **Cleaned up:** every night, preview images that haven't been updated for 30 days are deleted, unless a release also carries them. Running the workflow by hand (Actions, Release, Run workflow) lists what would be deleted; turn off `dry_run` to delete it.
 - **Kept:** each version keeps its own image tag, so you can go back to one.
 
 ### Running a release

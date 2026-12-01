@@ -172,6 +172,7 @@ Dockerfile                      the deployable image; the fakehost stage builds 
 compose.yaml                    local run of the deployable image
 compose.demo.yaml               the public demo: the server in demo mode and the fake IBM i
 .github/workflows/release.yml   a published GitHub release: every check, then the image to ghcr.io (beta or prod)
+.github/workflows/ci.yml        every check on a pull request
 test/fixtures/                  scrubbed or synthetic byte-stream recordings (committed; create when needed)
 test/recordings/                raw recordings (gitignored, never committed)
 ```
@@ -360,6 +361,7 @@ Recordings and test screens:
   - Locally you sign in with the dev login. To try Entra ID, set `Entra__*` in `.env` and register `http://localhost:5173/auth/callback` (or `:8080` for the container).
 - **Deployment.**
   - Publishing a GitHub release from main runs `.github/workflows/release.yml`: every check (`npm run ci` in `ci/Dockerfile`), then the image goes to `ghcr.io/tamingit/greenglow`. A `vX.Y.Z-beta[.N]` tag is tagged `:beta`, a `vX.Y.Z` tag `:prod`, and each also gets its version. Other tags, and commits not on main, are refused.
+  - A push to any branch, main included, runs the same checks and pushes an image named after the branch (and `preview-sha-<commit>`). Pull requests run the checks only (`.github/workflows/ci.yml`). Sim i's workflows work the same way.
   - Nothing deploys automatically. The server runs the image with Docker Compose, deployed by hand (README, "Releases").
   - The container runs read-only with no capabilities, on the `greenglow-data` volume. It is published on `127.0.0.1` for a TLS proxy on the same host.
 - **IBM i systems.**

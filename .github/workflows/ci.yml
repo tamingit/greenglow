@@ -1,0 +1,24 @@
+name: Build and test
+
+# Every check on a pull request: type checks, lint, format, Vitest, dotnet, and the Playwright
+# tests against the fake IBM i (npm run ci, in ci/Dockerfile). Pushes run the same checks in
+# release.yml before their image is built, so they aren't run twice here.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the CI image
+        run: docker build -f ci/Dockerfile -t greenglow-ci .
+      - name: Run every check
+        run: docker run --rm greenglow-ci

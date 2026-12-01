@@ -1,19 +1,28 @@
 name: Release
 
-# Published releases:
-#   vX.Y.Z-beta[.N] -> X.Y.Z-beta[.N], beta
-#   vX.Y.Z          -> X.Y.Z, prod
+# Runs every check, then builds the image and pushes it to GitHub's container registry:
 #
-# Non-main branch pushes:
-#   feature/login   -> feature-login, preview-sha-<commit>
+# Published releases (the commit must be on main):
+#   vX.Y.Z-beta[.N]  ->  ghcr.io/tamingit/greenglow:X.Y.Z-beta[.N]  and  :beta
+#   vX.Y.Z           ->  ghcr.io/tamingit/greenglow:X.Y.Z           and  :prod
+#   Any other release tag is refused.
 #
-# Preview images inactive for 30 days are deleted nightly.
-# Manual workflow runs can preview cleanup without deleting.
+# Branch pushes, main included:
+#   feature/login    ->  ghcr.io/tamingit/greenglow:feature-login   and  :preview-sha-<commit>
+#   A branch whose name would be a release tag (prod, beta, 1.2.3 ...) is refused.
+#
+# Nothing is deployed: a server moves to a new image with docker compose pull && docker compose up -d.
+#
+# Preview images (preview-sha-) not updated for 30 days are deleted nightly. Running the
+# workflow by hand lists what would be deleted, without deleting it, unless dry_run is off.
+#
+#   gh release create v0.1.0-beta.1 --target main --prerelease --generate-notes   # beta
+#   gh release create v0.1.0 --target main --generate-notes                       # prod
 
 on:
   push:
-    branches-ignore:
-      - main
+    branches:
+      - '**'
 
   release:
     types: [published]
@@ -54,7 +63,7 @@ jobs:
     steps:
       - name: Check out repository for release validation
         if: github.event_name == 'release'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -91,7 +100,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -113,13 +122,13 @@ jobs:
       packages: write
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Generate image tags
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           flavor: |
@@ -131,6 +140,7 @@ jobs:
             type=raw,value=${{ needs.prepare.outputs.channel }},enable=${{ github.event_name == 'release' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=GreenGlow Connect, a browser TN5250 client for IBM i
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ github.event_name == 'release' && needs.prepare.outputs.version || github.ref_name }}
 
@@ -157,17 +167,17 @@ jobs:
           fi
 
       - name: Sign in to GitHub's registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           pull: true
