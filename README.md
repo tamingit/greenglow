@@ -86,6 +86,7 @@ Settings use ASP.NET Core names (`Section__Key`) in the environment, and in deve
 - `Data__DbPath`: the SQLite file. Keep it, and the `keys` folder beside it, on a volume.
 - `Seed__ConnectionsFile` or `Seed__ConnectionsJson` (optional): the connections to add on first start. Without them, connections are managed on the admin page.
 - `Relay__CaFile` or `Relay__CaPem`: the CA for `tls://` connections.
+- `Setup__Brand__Name`, `Setup__Brand__ShortName`, `Setup__Brand__Color` and `Setup__Brand__IconFile` (optional): the brand, from a compose file. They are applied at the first start that finds no brand saved; after that the admin page's Branding tab decides and they are ignored. The icon is a square PNG, best transparent and 512 pixels or more across; the server draws every icon size from it. `Setup__Brand__Icon` takes the PNG as base64 instead (`base64 -w0 icon.png`), so the compose file can carry it; Linux limits one variable to 128 KB, so keep the PNG under about 90 KB.
 - `Sessions__MaxFrontends` (browsers per session, default 2), `Sessions__IdleMinutes` (default 5) and `Sessions__MaxConnections` (default 50): defaults that administrators can change on the admin page.
 
 ## Releases
@@ -135,6 +136,14 @@ services:
       Data__DbPath: /app/data/greenglow.db
       # Behind the TLS proxy on this host.
       Server__TrustForwardedHeaders: 'true'
+      # Optional branding, used at the first start only (then the admin page decides).
+      # Setup__Brand__Name: Example Terminal
+      # Setup__Brand__ShortName: Example
+      # Setup__Brand__Color: '#1d4d2c'
+      # Setup__Brand__IconFile: /app/config/icon.png
+      # Or the PNG itself, as base64 (base64 -w0 icon.png; under about 90 KB of PNG):
+      # Setup__Brand__Icon: >-
+      #   iVBORw0KGgoAAAANSUhEUgAA...
     ports:
       # Localhost only, for the TLS proxy. Published on all interfaces, anyone on the network
       # could reach the IBM i through this server.

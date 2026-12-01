@@ -35,7 +35,10 @@ interface IconRender {
   background?: boolean;
 }
 
-/** As tools/src/icons.ts draws the built icons, but a picked image needn't be a rounded square. */
+/**
+ * As tools/src/icons.ts draws the built icons, but a picked image needn't be a rounded square.
+ * The server draws Setup__Brand__IconFile the same way (BrandIconArt): keep the two in step.
+ */
 const RENDERS: Record<string, IconRender> = {
   'favicon-32.png': { size: 32, fill: 1 },
   'icon-192.png': { size: 192, fill: 0.96 },

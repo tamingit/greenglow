@@ -21,6 +21,17 @@ services:
       # this machine.
       Server__PublicUrl: ${Server__PublicUrl:-http://localhost:${GREENGLOW_PORT:-8080}}
       ASPNETCORE_HTTP_PORTS: ${GREENGLOW_PORT:-8080}
+      # Branding, applied at the first start that finds no brand saved; after that it is changed
+      # on the admin page (Branding) and these are ignored. The icon is a square PNG (best
+      # transparent, 512 pixels or more across, 2048 at most) in ./config, mounted below.
+      # Setup__Brand__Name: Example Terminal
+      # Setup__Brand__ShortName: Example
+      # Setup__Brand__Color: '#1d4d2c'
+      # Setup__Brand__IconFile: /app/config/icon.png
+      # Or the PNG itself as base64 (base64 -w0 icon.png), so the compose file carries it. Linux
+      # limits one variable to 128 KB, so keep the PNG under about 90 KB. Not with IconFile.
+      # Setup__Brand__Icon: >-
+      #   iVBORw0KGgoAAAANSUhEUgAA...
     ports:
       # Localhost only. Published on all interfaces, anyone on the network could
       # reach the IBM i through this PC.

@@ -74,6 +74,7 @@ builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(s => new 
     o.XmlRepository = new DbKeyRepository(s.GetRequiredService<IDbContextFactory<GreenGlowDb>>())));
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<BrandStore>();
+builder.Services.AddSingleton<BrandSetup>();
 builder.Services.AddSingleton<ConnectionLogger>();
 builder.Services.AddSingleton<TargetCatalog>();
 builder.Services.AddSingleton(HostConnector.Create(relay.CaFile, relay.CaPem));
@@ -146,6 +147,9 @@ await signInConfig.ApplyAsync();
 // First-run setup from Setup__*, when nobody has set this server (or its cluster) up yet.
 await app.Services.GetRequiredService<SignInSetup>().ApplyEnvironmentAsync(
     builder.Configuration.GetSection("Setup").Get<SetupOptions>() ?? new SetupOptions(), CancellationToken.None);
+// The brand from Setup__Brand__*, when no brand has been saved on this server (or its cluster) yet.
+await app.Services.GetRequiredService<BrandSetup>().ApplyEnvironmentAsync(
+    builder.Configuration.GetSection("Setup:Brand").Get<BrandSetupOptions>() ?? new BrandSetupOptions());
 await app.Services.GetRequiredService<UserStore>().PromoteInitialAdminAsync();
 await using (var db = await app.Services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<GreenGlowDb>>().CreateDbContextAsync())
 {

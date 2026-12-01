@@ -286,6 +286,13 @@
     installed app. Each part has a button to go back to GreenGlow's own. A change shows on this page
     at once, and on other pages when they next load.
   </p>
+  <p>
+    A new server can also be branded from its compose file: <code>Setup__Brand__Name</code>,
+    <code>Setup__Brand__ShortName</code>, <code>Setup__Brand__Color</code> and
+    <code>Setup__Brand__IconFile</code> (a square PNG inside the container), or
+    <code>Setup__Brand__Icon</code> (the PNG as base64, kept under about 90 KB). They are used once,
+    at the first start that finds no brand saved; after that this tab decides, and they are ignored.
+  </p>
   <ul>
     <li>
       <strong>Name</strong>: shown in the top bar and the browser tab. The
