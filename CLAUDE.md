@@ -57,6 +57,7 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - block selection, copy, and paste (the server types pasted text as the user's own keys, never Enter);
   - custom colours and theme files (`themes.ts`);
   - Copy table and Copy entire table;
+  - STRPCCMD (`PcCommand.cs`, `pccommand.ts`): the engine answers the screen with Enter, and the browser at the keyboard shows the command in a dialog to copy into a Run prompt, with a button that opens a web address in it in a new window. Nothing opens or runs by itself. The STRPCCMD screen layout follows tn5250j's behaviour and still needs checking against a real capture;
   - a crosshair rule;
   - screen size modes;
   - the looks: Classic, GreenGlow and Night Shift.
@@ -142,7 +143,7 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
   - `server/tools/GreenGlow.Tools` (C#, dev only, not in the image): `capture`, `replay` and `snapshots`.
   - `tools/` (Node): `dev.ts`, `e2e.ts` and `icons.ts`.
 - **Fake IBM i** (`server/tests/GreenGlow.FakeHost`):
-  - A scripted TN5250E host: a sign-on screen that takes any user and password, a main menu, a three-page list and device-in-use.
+  - A scripted TN5250E host: a sign-on screen that takes any user and password, a main menu, a three-page list, STRPCCMD screens (options 5 and 6) and device-in-use.
   - A Network Print server (`--print-port`), with placeholder spooled files for PRTUSER / Secret12.
   - It listens on loopback unless given `--bind <address>`.
   - It is used by the server and browser tests, and by the demo container (`docker build --target fakehost`).
@@ -152,7 +153,7 @@ Layout:
 
 ```
 server/src/GreenGlow.Engine/    C# engine: Telnet.cs, Negotiation.cs, Record.cs, DataStream.cs, Screen.cs, Keyboard.cs,
-                                Reply.cs, Saved.cs, Negative.cs, Query.cs, Recording.cs, Scrub.cs, Connection.cs
+                                Reply.cs, Saved.cs, Negative.cs, Query.cs, PcCommand.cs, Recording.cs, Scrub.cs, Connection.cs
 server/src/GreenGlow.Server/    the server (folders above); appsettings.json, Properties/launchSettings.json (dev profile)
 server/tests/                   GreenGlow.Engine.Tests, GreenGlow.Server.Tests, GreenGlow.FakeHost (scripted fake IBM i),
                                 GreenGlow.FakeHost.Tests
@@ -161,7 +162,7 @@ server/GreenGlow.slnx           the solution for all of the above
 packages/web/                   Vite app (@greenglow/web): renderer.ts, text.ts, layers.ts, looks/, classic.css,
                                 greenglow.css, night-shift.css, recognize/, decorate/, pointer.ts, actions.ts (sends
                                 only keys a user could type), selection.ts, session.ts (REST and WebSocket), tabs.ts,
-                                lobby.ts, share.ts, sharing.ts, macros.ts, printer.ts, keymap.ts, protocol/, admin/,
+                                lobby.ts, share.ts, sharing.ts, macros.ts, printer.ts, pccommand.ts, keymap.ts, protocol/, admin/,
                                 help/, demo/; brand/ (artwork sources); public/ (icons, brand, help screenshots)
 e2e/                            Playwright tests (tests/: terminal, lobby, disconnect, share, admin, access, macros,
                                 printer, demo, live, ...); screenshots/ takes the help page's screenshots
@@ -310,7 +311,8 @@ Recordings and test screens:
     - TIMING-MARK;
     - the 5250 QUERY reply;
     - the Cancel Invite reply;
-    - negative responses to host records the client can't process (a 4-byte code, no user data).
+    - negative responses to host records the client can't process (a 4-byte code, no user data);
+    - the Enter that answers a STRPCCMD screen, as ACS sends it (decided 1 December 2026).
   - Host requests that return screen or field contents without an AID key (READ IMMEDIATE, READ SCREEN, SAVE SCREEN) are answered the way ACS answers them.
   - The engine's `Connection` tags every send as `negotiation`, `query-reply`, `protocol`, `host-read` or `input`. Tools that must not send user data refuse `input` and `host-read`.
 - **Keyboard first, never slower than ACS.** Every mouse action has a key, no key changes meaning, and type-ahead works while input is inhibited.

@@ -39,7 +39,19 @@ public sealed class FakeIbmI : IAsyncDisposable
         List1,
         List2,
         List3,
+
+        /// <summary>A STRPCCMD screen that opens a web page, from option 5 on the main menu.</summary>
+        PcWebPage,
+
+        /// <summary>A STRPCCMD screen that runs a PC program, from option 6 on the main menu.</summary>
+        PcProgram,
     }
+
+    /// <summary>The web page option 5 opens.</summary>
+    public const string PcWebPageUrl = "https://example.com/greenglow-placeholder?page=1";
+
+    /// <summary>The PC command option 6 sends.</summary>
+    public const string PcProgramCommand = "notepad C:\\placeholder\\notes.txt";
 
     private readonly TcpListener _listener;
     private readonly Action<string>? _log;
@@ -418,6 +430,12 @@ public sealed class FakeIbmI : IAsyncDisposable
             return (Screen.Main, null);
         }
 
+        if (screen is Screen.PcWebPage or Screen.PcProgram)
+        {
+            Log($"PC command answered with AID {aid:x2}");
+            return (Screen.Main, aid == EnterAid ? "PC command started (placeholder)" : "PC command not answered with Enter");
+        }
+
         if (screen is Screen.List1 or Screen.List2 or Screen.List3)
         {
             var page = screen - Screen.List1;
@@ -447,6 +465,11 @@ public sealed class FakeIbmI : IAsyncDisposable
                 Log("main menu: list");
                 return (Screen.List1, null);
             }
+            if (text is "5" or "6")
+            {
+                Log($"main menu: STRPCCMD ({(text == "5" ? "web page" : "PC program")})");
+                return (text == "5" ? Screen.PcWebPage : Screen.PcProgram, null);
+            }
             if (text == "132")
             {
                 Log("main menu: wide screen");
@@ -465,6 +488,8 @@ public sealed class FakeIbmI : IAsyncDisposable
     {
         Screen.SignOn => SignOnScreen(message),
         Screen.Wide => WideScreen(),
+        Screen.PcWebPage => PcCommandScreen($"rundll32 url.dll,FileProtocolHandler {PcWebPageUrl}"),
+        Screen.PcProgram => PcCommandScreen(PcProgramCommand),
         Screen.List1 or Screen.List2 or Screen.List3 => ListScreen(screen - Screen.List1, message),
         _ => MainScreen(message),
     };
@@ -547,6 +572,10 @@ public sealed class FakeIbmI : IAsyncDisposable
             Text("90. Sign off"),
             Sba(11, 3),
             Text("132. Wide placeholder screen (27 x 132)"),
+            Sba(12, 5),
+            Text("5. Placeholder web page (STRPCCMD)"),
+            Sba(13, 5),
+            Text("6. Placeholder PC program (STRPCCMD)"),
             Sba(19, 2),
             Text("Selection or command"),
             Sba(SelectionRow, 2),
@@ -558,6 +587,18 @@ public sealed class FakeIbmI : IAsyncDisposable
             Message(message));
 
     private const int ListPages = 3;
+
+    /// <summary>
+    /// What STRPCCMD writes, as tn5250j reads it: a nondisplay attribute, the signature, the
+    /// flag ('a': the program doesn't wait) and the command, then READ MDT FIELDS.
+    /// </summary>
+    private static byte[] PcCommandScreen(string command) =>
+        Screen5250(
+            Sba(1, 1),
+            [0x27],
+            [0x80, 0xfc, 0xd7, 0xc3, 0xd6, 0x40, 0x83, 0x80, 0xa1, 0x80],
+            [0x81],
+            Text(command));
     private const int ListPageSize = 5;
     private const int ListFirstRow = 7;
 

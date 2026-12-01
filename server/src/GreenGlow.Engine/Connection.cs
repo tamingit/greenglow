@@ -47,7 +47,8 @@ public sealed class SessionRecording
 /// - negotiation: Telnet option replies.
 /// - query-reply: the answer to the 5250 QUERY.
 /// - protocol: 5250 replies that carry no user or screen data: the Cancel Invite reply, and
-///   negative responses to host records the client can't process (a 4-byte code).
+///   negative responses to host records the client can't process (a 4-byte code), and the
+///   Enter that answers a STRPCCMD screen, as ACS sends it (see PcCommand.cs).
 /// - host-read: answers to host reads that need no key press (SAVE SCREEN, READ SCREEN,
 ///   READ IMMEDIATE); they carry screen or field contents.
 /// - input: anything a key the user pressed caused; it only ever follows the user.
@@ -163,6 +164,15 @@ public abstract record ConnectionEvent
         public override string Type => "alarm";
     }
 
+    /// <summary>
+    /// The IBM i asked the display to run a PC command (STRPCCMD). The engine has answered, or
+    /// will answer once the host reads, with Enter; the screen that carried it isn't shown.
+    /// </summary>
+    public sealed record PcCommand(string Command, bool Wait) : ConnectionEvent
+    {
+        public override string Type => "pc-command";
+    }
+
     public sealed record ProtocolError(string Message) : ConnectionEvent
     {
         public override string Type => "protocol-error";
@@ -199,6 +209,9 @@ public sealed class Connection
     private bool _collision;
     private bool _inUseReported;
     private bool _stuckReported;
+
+    /// <summary>A STRPCCMD screen is waiting for its Enter.</summary>
+    private bool _pcCommand;
 
     public Connection(ConnectionConfig config)
     {
@@ -343,8 +356,27 @@ public sealed class Connection
                 result.Events.Add(new ConnectionEvent.Record(parsed.Record));
                 var applied = DataStream.ApplyRecord(_screen, parsed.Record, Terminal.Wide);
                 result.Events.AddRange(applied.Events);
-                foreach (var request in applied.Requests) Answer(request, result);
+                if (applied.Changed && PcCommands.Find(parsed.Record.Data, _screen.Buffer) is { } pc)
+                {
+                    // Keys typed from now on wait for the program's next screen.
+                    _pcCommand = true;
+                    _screen.KeyboardLocked = true;
+                    result.Events.Add(new ConnectionEvent.PcCommand(pc.Command, pc.Wait));
+                }
+                foreach (var request in applied.Requests)
+                {
+                    // An AID the user pressed before the screen came waits for the next one.
+                    if (_pcCommand && request is HostRequest.Read) continue;
+                    Answer(request, result);
+                }
                 _stuckReported = false;
+                if (_pcCommand)
+                {
+                    // The STRPCCMD screen isn't shown and takes no typed-ahead keys. It is answered
+                    // with Enter once the host reads, in this record or a later one.
+                    if (_screen.PendingRead is not null) AnswerPcCommand(result);
+                    return Recorder is not null ? ScrubRestores(bytes, parsed.Record.Data, applied) : bytes;
+                }
                 // Keys typed ahead go once the whole record has been applied (page 16-13).
                 var drained = Keyboard.DrainTypeAhead(_screen);
                 KeyActions(drained, result);
@@ -483,18 +515,30 @@ public sealed class Connection
         }
     }
 
+    /// <summary>Presses Enter on a STRPCCMD screen, as ACS does once it has started the command.</summary>
+    private void AnswerPcCommand(ReceiveResult result)
+    {
+        _pcCommand = false;
+        var screen = _screen;
+        screen.KeyboardLocked = true;
+        screen.InsertMode = false;
+        screen.FieldExitPending = false;
+        screen.ActiveField = null;
+        SendRead(Keyboard.AidCodes["Enter"], result, OutboundKind.Protocol);
+    }
+
     /// <summary>Attn, SysReq and Help in error state: a flag in the record header (RFC 1205).</summary>
     private void Signal(int flag, byte[] data, ReceiveResult result) =>
         Send(result, OutboundKind.Input, Records.EncodeClientRecord(Opcode.NoOperation, flag, data));
 
     /// <summary>Answers the pending READ with this AID, then applies the READ's control characters.</summary>
-    private void SendRead(int aid, ReceiveResult result)
+    private void SendRead(int aid, ReceiveResult result, OutboundKind kind = OutboundKind.Input)
     {
         var screen = _screen;
         if (screen.PendingRead is not int command) return;
         foreach (var what in Reply.ReplyLimitations(screen)) result.Events.Add(new ConnectionEvent.Unsupported(what));
         byte[] Build(Blank blank) => Records.EncodeClientRecord(Opcode.PutGet, 0, Reply.EncodeReadReply(screen, command, aid, blank));
-        Send(result, OutboundKind.Input, Build(Blank.None), Recordable(() => Build(_blank)));
+        Send(result, kind, Build(Blank.None), Recordable(() => Build(_blank)));
         screen.PendingRead = null;
         var (cc0, cc1) = screen.ReadControl;
         screen.ApplyControlByte0(cc0);

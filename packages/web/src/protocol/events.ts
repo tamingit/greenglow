@@ -32,7 +32,12 @@ export type ConnectionEvent =
   | { type: 'unsupported'; what: string }
   | { type: 'data-stream-error'; message: string }
   | { type: 'protocol-error'; message: string }
-  | { type: 'alarm' };
+  | { type: 'alarm' }
+  /**
+   * A program asked the display to run a PC command (STRPCCMD). Only the browser at the
+   * keyboard gets it; the server has already answered the IBM i with Enter.
+   */
+  | { type: 'pc-command'; command: string; wait: boolean };
 
 /** A negative response code as the manual writes it, for example 1005 0142. */
 export function formatResponseCode(code: number): string {

@@ -41,6 +41,7 @@ import { playMacro, type PlayerHost } from './player.ts';
 import { UserFeed } from './userfeed.ts';
 import { applyTheme, loadTheme, openThemeDialog, saveTheme } from './themes.ts';
 import { SoftKeyboard } from './softkeys.ts';
+import { showPcCommand } from './pccommand.ts';
 import './style.css';
 import './terminal.css';
 import './classic.css';
@@ -613,6 +614,12 @@ function alarm(): void {
   }
 }
 
+/** STRPCCMD: shows the command, to copy into a Run prompt, and any web address in it. */
+function pcCommand(tab: Tab, label: string, command: string): void {
+  const url = showPcCommand(command, label);
+  logLine(`STRPCCMD: ${command}${url ? ` (URL ${url})` : ''}`, tab);
+}
+
 function describe(event: ConnectionEvent): string | undefined {
   switch (event.type) {
     case 'negotiated':
@@ -659,6 +666,7 @@ function listener(tab: Tab, label: string, target = label): SessionListener {
       if (event.type === 'startup')
         setStatus(`${label}: ${event.result.message}.`, event.result.ok ? 'ok' : 'error', tab);
       if (event.type === 'device-in-use') showInUse(tab, target, label, event.deviceName);
+      if (event.type === 'pc-command') pcCommand(tab, label, event.command);
       const text = describe(event);
       if (text) logLine(text, tab);
     },

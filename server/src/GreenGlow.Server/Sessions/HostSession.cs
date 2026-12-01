@@ -292,6 +292,11 @@ public sealed class HostSession : IAsyncDisposable
                     FactsChanged?.Invoke(this);
                     Broadcast(EventMessage(e));
                     break;
+                case ConnectionEvent.PcCommand:
+                    // Only the browser at the keyboard runs it: the person who drove the program
+                    // there. With no browser attached, the engine still answers and it is dropped.
+                    _controller?.Outbox.Post(EventMessage(e));
+                    break;
                 default:
                     if (e is ConnectionEvent.DeviceInUse) DeviceWasInUse = true;
                     if (ForwardedEvents.Contains(e.Type)) Broadcast(EventMessage(e));
