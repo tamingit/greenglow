@@ -81,8 +81,9 @@ public sealed class SessionManager(
     /// else the lowest free one. A spare is the lowest free name not kept for anyone.
     /// </summary>
     /// <param name="signOn">A saved login to sign the session on with during negotiation, and what to do if the IBM i refuses it.</param>
+    /// <param name="loginId">The saved login it signs on with, whose IBM i user its extensions, files and printing use too.</param>
     public async Task<HostSession> CreateAsync(CurrentUser owner, Target target, string? clientIp, bool spare = false,
-        AutoSignOn? signOn = null, Action? signOnRefused = null)
+        AutoSignOn? signOn = null, Action? signOnRefused = null, Guid? loginId = null)
     {
         HostSession session;
         lock (_lock)
@@ -100,6 +101,7 @@ public sealed class SessionManager(
             session = new HostSession(id, owner, target, device, clock.GetUtcNow(),
                 cancel => connector.ConnectAsync(target, cancel), clock, loggers.CreateLogger<HostSession>(), signOn,
                 debug?.Enabled == true);
+            session.LoginId = loginId;
             _sessions[id] = session;
         }
 

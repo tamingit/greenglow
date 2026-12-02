@@ -77,7 +77,8 @@ public sealed class CredentialSeal
 /// <summary>A saved login as its user sees it: never the password.</summary>
 /// <param name="Remembered">The password is kept (sealed) in the database.</param>
 /// <param name="Ready">The password is to hand now: remembered, or held in this server's memory.</param>
-public sealed record LoginInfo(Guid Id, string IbmUser, bool Remembered, bool Ready);
+/// <param name="Default">The login sessions with none of their own use (IbmLogin.IsDefault).</param>
+public sealed record LoginInfo(Guid Id, string IbmUser, bool Remembered, bool Ready, bool Default = false);
 
 /// <summary>
 /// The IBM i logins a user keeps for each system: several per system, each an IBM i user
@@ -94,6 +95,26 @@ public sealed class IbmLogins(IDbContextFactory<GreenGlowDb> dbs, CredentialVaul
 
     /// <summary>Whether a user may ask for a password to be remembered: the key is set, and no administrator forbade it.</summary>
     public bool CanRemember => seal.Available && settings.Text(AllowRememberKey) != "false";
+
+    /// <summary>A login's password came to hand: what waited for it (an extension's trigger) may go on.</summary>
+    public event Action<string, string>? Ready;
+
+    /// <summary>The login sessions with none of their own use, if the user has one for the system.</summary>
+    public async Task<Guid?> DefaultAsync(string userId, Target target)
+    {
+        await using var db = await dbs.CreateDbContextAsync();
+        return await db.IbmLogins.AsNoTracking()
+            .Where(l => l.UserId == userId && l.Connection!.Name == target.Name && l.IsDefault).Select(l => (Guid?)l.Id).FirstOrDefaultAsync();
+    }
+
+    /// <summary>Makes a login the one sessions with none of their own use; one per user and system.</summary>
+    public async Task SetDefaultAsync(string userId, Target target, Guid id)
+    {
+        await using var db = await dbs.CreateDbContextAsync();
+        foreach (var row in await db.IbmLogins.Where(l => l.UserId == userId && l.Connection!.Name == target.Name).ToListAsync())
+            row.IsDefault = row.Id == id;
+        await db.SaveChangesAsync();
+    }
 
     public async Task<IReadOnlyList<LoginInfo>> ListAsync(string userId, Target target)
     {
@@ -124,6 +145,7 @@ public sealed class IbmLogins(IDbContextFactory<GreenGlowDb> dbs, CredentialVaul
         row.UpdatedAt = now;
         await db.SaveChangesAsync();
         vault.Put(userId, target.Name, ibmUser, password);
+        Ready?.Invoke(userId, target.Name);
         return Describe(row, target);
     }
 
@@ -177,7 +199,7 @@ public sealed class IbmLogins(IDbContextFactory<GreenGlowDb> dbs, CredentialVaul
     private LoginInfo Describe(IbmLogin row, Target target)
     {
         var remembered = row.SealedPassword is not null && seal.Available;
-        return new LoginInfo(row.Id, row.IbmUser, remembered, remembered || vault.Has(row.UserId, target.Name, row.IbmUser));
+        return new LoginInfo(row.Id, row.IbmUser, remembered, remembered || vault.Has(row.UserId, target.Name, row.IbmUser), row.IsDefault);
     }
 
     /// <summary>What a sealed password is bound to.</summary>

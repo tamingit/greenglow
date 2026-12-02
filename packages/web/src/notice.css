@@ -123,3 +123,39 @@
 .notice-btn-wide {
   width: 100%;
 }
+
+/* The IBM i sign-on (signon.ts). */
+.notice-form {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.notice-field {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.notice-fields {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.notice-fields[hidden] {
+  display: none;
+}
+
+.notice-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.notice-status:empty {
+  display: none;
+}
+
+.notice-btn-primary {
+  font-weight: 700;
+}

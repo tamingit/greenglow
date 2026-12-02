@@ -63,7 +63,8 @@ public static class SessionEndpoints
             }
             try
             {
-                var session = await sessions.CreateAsync(user, target, ClientAddress.Of(context), request.Spare, signOn, refused);
+                var session = await sessions.CreateAsync(user, target, ClientAddress.Of(context), request.Spare, signOn, refused,
+                    signOn is null ? null : request.Login);
                 return Results.Json(Describe(session, FrontendRole.Owner), statusCode: StatusCodes.Status201Created);
             }
             catch (SessionRefusedException e)

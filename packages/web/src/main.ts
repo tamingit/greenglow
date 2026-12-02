@@ -62,6 +62,7 @@ import { openSessionOptions } from './sessionoptions.ts';
 import './sessionoptions.css';
 import { SoftKeyboard } from './softkeys.ts';
 import { openPage, runsBrowser, showPcCommand, webAddress } from './pccommand.ts';
+import { askSignOn, listLogins } from './signon.ts';
 import './style.css';
 import './terminal.css';
 import './classic.css';
@@ -86,6 +87,8 @@ interface TargetInfo {
   myColor?: string | null;
   /** The theme a new session on it starts in, or null for the page's default. */
   theme?: string | null;
+  /** An extension enabled here needs the IBM i: sign on before the session, and sign it on with that. */
+  signOnFirst?: boolean;
 }
 
 const menuTile = element<HTMLButtonElement>('#menu-tile');
@@ -1077,21 +1080,36 @@ async function connect(
   // A tile on the card connects at once: the Printer panel moves to that system with it.
   if (tab === active) followPrinter();
   saveTarget(target);
+  // An extension here needs the IBM i: sign the session on with the user's IBM i sign-on.
+  if (!login && !demo && targets.get(target)?.signOnFirst) login = await loginFor(tab, target);
   let info;
   let unsigned: string | undefined;
   try {
     try {
       info = await openSession(target, spare, login?.id);
     } catch (error) {
-      // A saved login that can't sign on (its password isn't kept, or it is gone): the sign-on
-      // screen, as without one.
       if (!login || !(error instanceof SessionRefused)) throw error;
       if (error.code !== 'password-needed' && error.code !== 'unknown-login') throw error;
-      unsigned =
+      // Its password isn't kept: asked for now, before the session, the user kept.
+      const asked =
         error.code === 'password-needed'
-          ? `Sign on as ${login.ibmUser ?? 'the saved user'} at the sign-on screen: its password isn’t kept.`
-          : 'The saved login isn’t there any more: sign on at the sign-on screen.';
-      info = await openSession(target, spare);
+          ? await askSignOn({
+              connection: target,
+              system: labelOf(target),
+              reason: `Sign on as ${login.ibmUser ?? 'the saved user'} to open this session.`,
+              user: login.ibmUser,
+              locked: true,
+              makeDefault: false,
+            })
+          : undefined;
+      if (asked) info = await openSession(target, spare, asked.id);
+      else {
+        unsigned =
+          error.code === 'password-needed'
+            ? `Sign on as ${login.ibmUser ?? 'the saved user'} at the sign-on screen.`
+            : 'The saved login isn’t there any more: sign on at the sign-on screen.';
+        info = await openSession(target, spare);
+      }
     }
   } catch (error) {
     if (!(error instanceof SessionRefused)) throw error;
@@ -1135,6 +1153,31 @@ function playStartup(tab: Tab): void {
   const macro = tab.startup;
   tab.startup = undefined;
   void playById(macro);
+}
+
+/**
+ * The login a session signs on with when an extension needs the IBM i: its saved session's, else
+ * the user's default, if its password is to hand; else the popup asks. Undefined: the sign-on
+ * screen, as usual.
+ */
+async function loginFor(
+  tab: Tab,
+  target: string,
+): Promise<{ id: string; ibmUser: string | null } | undefined> {
+  const list = await listLogins(target).catch(() => undefined);
+  const named = tab.saved?.login ?? undefined;
+  const pick = list?.logins.find((l) => (named ? l.id === named : l.default));
+  if (pick?.ready) return { id: pick.id, ibmUser: pick.ibmUser };
+  const asked = await askSignOn({
+    connection: target,
+    system: labelOf(target),
+    reason:
+      'An add-on on this system works with the IBM i for you. Sign on once, and the session signs on with it.',
+    user: named ? (tab.saved?.ibmUser ?? null) : null,
+    locked: named !== undefined,
+    makeDefault: named === undefined,
+  });
+  return asked ? { id: asked.id, ibmUser: asked.ibmUser } : undefined;
 }
 
 /**

@@ -17,9 +17,10 @@ namespace GreenGlow.Server.Logins;
 /// </summary>
 public static class LoginEndpoints
 {
-    public sealed record SaveRequest(string? User, string? Password, bool? Remember);
+    /// <param name="Default">Make it the login sessions with none of their own use.</param>
+    public sealed record SaveRequest(string? User, string? Password, bool? Remember, bool? Default = null);
 
-    public sealed record ChangeRequest(string? User, string? Password, string? NewPassword, bool? Remember);
+    public sealed record ChangeRequest(string? User, string? Password, string? NewPassword, bool? Remember, bool? Default = null);
 
     public static void MapLoginEndpoints(this RouteGroupBuilder api)
     {
@@ -44,7 +45,7 @@ public static class LoginEndpoints
             var user = CurrentUser.From(context.User)!;
             if (await access.FindAsync(user, connection) is not { } target) return NoSystem();
             return await CheckedAsync(context, user, target, request.User, request.Password, null, request.Remember,
-                logins, endpoints, connector, log, clock);
+                logins, endpoints, connector, log, clock, request.Default == true);
         }).RequireRateLimiting(RateLimiting.SignOn);
 
         // A new IBM i password for the user profile, given the current one (which may have
@@ -57,7 +58,7 @@ public static class LoginEndpoints
             if (string.IsNullOrEmpty(request.NewPassword))
                 return Results.BadRequest(new { error = "new-password-refused", message = "Type the new password." });
             return await CheckedAsync(context, user, target, request.User, request.Password, request.NewPassword, request.Remember,
-                logins, endpoints, connector, log, clock);
+                logins, endpoints, connector, log, clock, request.Default == true);
         }).RequireRateLimiting(RateLimiting.SignOn);
 
         group.MapDelete("/{id:guid}", async (string connection, Guid id, HttpContext context, Access access, IbmLogins logins) =>
@@ -70,7 +71,7 @@ public static class LoginEndpoints
 
     private static async Task<IResult> CheckedAsync(HttpContext context, CurrentUser user, Target target, string? ibmUser,
         string? password, string? newPassword, bool? remember, IbmLogins logins, HostEndpoints endpoints, HostConnector connector,
-        ConnectionLogger log, TimeProvider clock)
+        ConnectionLogger log, TimeProvider clock, bool makeDefault = false)
     {
         var name = (ibmUser ?? "").Trim().ToUpperInvariant();
         async Task LogAsync(string outcome)
@@ -101,7 +102,18 @@ public static class LoginEndpoints
                 password = newPassword;
             }
             var info = await SignOnServer.VerifyAsync(connector, endpoint, name, password ?? "", context.RequestAborted);
+            if (makeDefault)
+            {
+                // Saved first as the default, so whatever waits for it finds it ready.
+                var existing = (await logins.ListAsync(user.Id, target)).FirstOrDefault(l => l.IbmUser == info.User);
+                if (existing is not null) await logins.SetDefaultAsync(user.Id, target, existing.Id);
+            }
             var saved = await logins.SaveAsync(user.Id, target, info.User, password!, remember);
+            if (makeDefault && !saved.Default)
+            {
+                await logins.SetDefaultAsync(user.Id, target, saved.Id);
+                saved = saved with { Default = true };
+            }
             await LogAsync("login saved");
             return Results.Json(Describe(saved), statusCode: StatusCodes.Status201Created);
         }
@@ -140,6 +152,8 @@ public static class LoginEndpoints
         id = login.Id,
         ibmUser = login.IbmUser,
         remembered = login.Remembered,
+        // Sessions with no login of their own use it for the IBM i's file, database and print servers.
+        @default = login.Default,
         // The password is to hand: a session or the printer panel can sign on with this login now.
         ready = login.Ready,
     };

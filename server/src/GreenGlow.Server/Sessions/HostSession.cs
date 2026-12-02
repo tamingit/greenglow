@@ -116,6 +116,9 @@ public sealed class HostSession : IAsyncDisposable
 
     public Guid Id { get; }
     public CurrentUser Owner { get; }
+
+    /// <summary>The saved login it signed on with, if any: the IBM i user its extensions use (IbmCredentials).</summary>
+    public Guid? LoginId { get; set; }
     public Target Target { get; }
 
     /// <summary>The device the session asked for; the IBM i may report a different one.</summary>

@@ -127,6 +127,7 @@ builder.Services.AddSingleton(builder.Configuration.GetSection("Credentials").Ge
 builder.Services.AddSingleton<CredentialSeal>();
 builder.Services.AddSingleton<CredentialVault>();
 builder.Services.AddSingleton<IbmLogins>();
+builder.Services.AddSingleton<IbmCredentials>();
 builder.Services.AddSingleton<AutoSignOns>();
 builder.Services.AddSingleton<PasswordLogin.Services>();
 builder.Services.AddSingleton(s => new SeedRunner(seed, s.GetRequiredService<IDbContextFactory<GreenGlowDb>>(),
@@ -298,10 +299,18 @@ api.MapPut("/me/appearance", async (AppearanceRequest request, HttpContext conte
     return Results.NoContent();
 });
 // Only the connections this user may use; names and labels, never hosts.
-api.MapGet("/targets", async (HttpContext context, Access access, HostConnector connector, IDbContextFactory<GreenGlowDb> dbs) =>
+api.MapGet("/targets", async (HttpContext context, Access access, HostConnector connector, IDbContextFactory<GreenGlowDb> dbs,
+    GreenGlow.Server.Extensions.ExtensionAccess extensions) =>
 {
     var user = CurrentUser.From(context.User)!;
     var allowed = await access.AllowedAsync(user);
+    // A system where an extension enabled for this user reads the IFS or queries DB2: the page asks
+    // for the IBM i sign-on before the session, and signs the session on with it.
+    var signOnFirst = new HashSet<string>();
+    if (!demo.Enabled)
+        foreach (var t in allowed)
+            if ((await extensions.ActiveAsync(user, t.Name)).Any(e => e.Manifest!.Ifs is not null || e.Manifest.Queries.Count > 0))
+                signOnFirst.Add(t.Name);
     await using var db = await dbs.CreateDbContextAsync();
     var mine = await db.UserColors.AsNoTracking().Where(c => c.UserId == user.Id)
         .Select(c => new { c.Connection!.Name, c.Color }).ToDictionaryAsync(c => c.Name, c => c.Color);
@@ -319,6 +328,7 @@ api.MapGet("/targets", async (HttpContext context, Access access, HostConnector 
             myColor = mine.GetValueOrDefault(t.Name),
             // The theme a new session starts in, or null for the page's default.
             t.Theme,
+            signOnFirst = signOnFirst.Contains(t.Name),
         }),
     });
 });
