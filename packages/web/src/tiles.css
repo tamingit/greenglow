@@ -82,6 +82,43 @@
   margin-left: auto;
 }
 
+/* The session's lock, Session options and ×, at the title bar's end. */
+.tile-tools {
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+  align-items: center;
+  align-self: center;
+}
+
+.tile-tools .tab-lock {
+  margin: 0 0.25rem 0 0;
+}
+
+.tile-tool {
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.tile-tool:hover {
+  background: color-mix(in srgb, var(--page-fg) 10%, transparent);
+  opacity: 1;
+}
+
+.tile-tool .bar-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
 .tile-body {
   position: relative;
   display: flex;

@@ -9,6 +9,7 @@ import {
   sessionOptions,
   signIn,
   type,
+  viewOptions,
 } from './helpers.ts';
 
 /** A macro that picks option 4 (the list) on the fake IBM i's main menu. */
@@ -58,8 +59,12 @@ test.describe('themes', () => {
     await expect.poll(() => background(page)).toBe(orange);
 
     // Dark: every session, and the page around them.
-    await page.click('.bar-menu summary');
-    await page.getByRole('radiogroup', { name: 'Light or dark' }).getByText('Dark').click();
+    await (
+      await viewOptions(page)
+    )
+      .getByRole('radiogroup', { name: 'Light or dark' })
+      .getByText('Dark')
+      .click();
     await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark');
     await expect(terminal).toHaveClass(/night/);
@@ -69,8 +74,12 @@ test.describe('themes', () => {
     const other = await (await browser.newContext()).newPage();
     await signIn(other, 'themes.one@example.com');
     await expect(other.locator('html')).toHaveAttribute('data-appearance', 'dark');
-    await page.click('.bar-menu summary');
-    await page.getByRole('radiogroup', { name: 'Light or dark' }).getByText('Light').click();
+    await (
+      await viewOptions(page)
+    )
+      .getByRole('radiogroup', { name: 'Light or dark' })
+      .getByText('Light')
+      .click();
     await expect(page.locator('html')).toHaveAttribute('data-appearance', 'light');
     await endSessions(page);
   });

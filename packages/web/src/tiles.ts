@@ -8,6 +8,7 @@ import type { ScreenSnapshot } from './protocol/index.ts';
 import type { Look } from './looks/look.ts';
 import { Renderer, type ScreenSize } from './renderer.ts';
 import { paint as paintColors } from './palettes.ts';
+import { closeButton, lock, optionsButton, type TabView } from './tabs.ts';
 
 /** How the tiles are laid out: fitted to the sessions and the window, or columns × rows. */
 export type TileLayout = 'auto' | '2x1' | '1x2' | '3x1' | '2x2' | '3x2' | '3x3';
@@ -72,6 +73,8 @@ export interface TileView {
   connected: boolean;
   /** Its session's latest screen, if it has one. */
   screen: ScreenSnapshot | undefined;
+  /** How its system's connection is protected, for the lock in its title bar. */
+  security: TabView['security'];
   /** How its session shows: its theme's look and colours, and its screen size. */
   look: Look;
   colors: Readonly<Record<string, string>>;
@@ -83,6 +86,10 @@ export interface TileActions {
   select(id: number): void;
   /** A new session, from an empty cell. */
   add(): void;
+  /** Close a tab, from its tile's ×. */
+  close(id: number): void;
+  /** A tab's Session options, from its tile's ⚙. */
+  options(id: number): void;
 }
 
 /** One cell of the grid, kept and reused: its own renderer paints whichever tab it shows. */
@@ -91,6 +98,8 @@ interface Slot {
   head: HTMLElement;
   title: HTMLElement;
   system: HTMLElement;
+  /** The lock, ⚙ and ×, at the title bar's end. */
+  tools: HTMLElement;
   body: HTMLElement;
   stage: HTMLElement;
   screen: HTMLElement;
@@ -211,6 +220,12 @@ export class Tiles {
     }
     slot.title.textContent = view.title;
     slot.system.textContent = view.system;
+    const id = view.id;
+    slot.tools.replaceChildren(
+      ...(view.security ? [lock(view.security)] : []),
+      optionsButton(() => this.#actions.options(id), 'tile-tool'),
+      closeButton(view.title, () => this.#actions.close(id), 'tile-tool'),
+    );
     slot.root.title = isActive ? '' : `${view.title} · ${view.system}: click to use it`;
     if (view.color) slot.root.style.setProperty('--system-color', view.color);
     else slot.root.style.removeProperty('--system-color');
@@ -237,7 +252,10 @@ export class Tiles {
     const head = element('div', 'tile-head');
     const title = element('span', 'tile-title');
     const system = element('span', 'tile-system');
-    head.append(title, system);
+    const tools = element('span', 'tile-tools');
+    // Its buttons act on their own: a press there doesn't first make the tile active.
+    tools.addEventListener('mousedown', (event) => event.stopPropagation());
+    head.append(title, system, tools);
     const body = element('div', 'tile-body');
     const stage = element('div', 'tile-stage');
     const screen = element('div', 'tile-screen');
@@ -261,6 +279,7 @@ export class Tiles {
       head,
       title,
       system,
+      tools,
       body,
       stage,
       screen,

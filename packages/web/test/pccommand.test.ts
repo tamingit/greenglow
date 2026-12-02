@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { webAddress } from '../src/pccommand.ts';
+import { runsBrowser, webAddress } from '../src/pccommand.ts';
 
 describe('the web page a PC command opens', () => {
   it('finds the address in the usual ways of opening one', () => {
@@ -26,5 +26,37 @@ describe('the web page a PC command opens', () => {
     expect(webAddress('start \\\\server\\share\\doc.pdf')).toBeUndefined();
     expect(webAddress('start javascript:alert(1)')).toBeUndefined();
     expect(webAddress('')).toBeUndefined();
+  });
+});
+
+describe('a PC command that runs a web browser', () => {
+  const url = 'https://example.com/page';
+
+  it('names a browser, or hands the address to the default one', () => {
+    for (const command of [
+      `start chrome.exe "${url}"`,
+      `"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" ${url}`,
+      `msedge ${url}`,
+      `microsoft-edge:${url}`,
+      `"C:\\Program Files\\Internet Explorer\\iexplore.exe" ${url}`,
+      `firefox.exe -new-tab ${url}`,
+      `opera ${url}`,
+      `start ${url}`,
+      `cmd /c start "" "${url}"`,
+      `explorer "${url}"`,
+      `rundll32 url.dll,FileProtocolHandler ${url}`,
+      url,
+    ])
+      expect(runsBrowser(command), command).toBe(true);
+  });
+
+  it('is not some other program, even with an address in it', () => {
+    for (const command of [
+      'notepad C:\\placeholder\\notes.txt',
+      `excel.exe "${url}"`,
+      `C:\\Tools\\chromecast-helper.exe ${url}`,
+      `C:\\placeholder\\viewer.exe ${url}`,
+    ])
+      expect(runsBrowser(command), command).toBe(false);
   });
 });

@@ -101,13 +101,6 @@
                 <strong>Who has the keyboard</strong>, when someone else is in the session with you.
                 See <a href="#sharing">Sharing a session</a>.
               </li>
-              <li><strong>The status</strong>: what the session is doing, with a coloured dot.</li>
-              <li>
-                <strong>Full screen</strong>. In full screen, keys such as <kbd>Ctrl</kbd>+<kbd
-                  >W</kbd
-                >
-                and <kbd>F11</kbd> go to the IBM i instead of the browser.
-              </li>
               <li><strong>The menu</strong> (☰).</li>
             </ul>
             <figure class="help-narrow">
@@ -117,25 +110,35 @@
             <p>The menu holds:</p>
             <ul>
               <li>
-                <strong>Light or dark</strong>: Light, Dark or Auto (as your computer is), for the
-                whole app and every session. It is kept for you, wherever you sign in.
-              </li>
-              <li>
-                <strong>Session options…</strong> (<kbd>Alt</kbd>+<kbd>O</kbd>): the theme, rule
-                line and screen size of the session showing, and saving it by name. See
-                <a href="#looks">Themes and session options</a>.
+                <strong>View options</strong>, which pulls out beside the menu:
+                <ul>
+                  <li>
+                    <strong>Light or dark</strong>: Light, Dark or Auto (as your computer is), for
+                    the whole app and every session, kept for you wherever you sign in.
+                  </li>
+                  <li>
+                    <strong>Tile the sessions</strong> or
+                    <strong>Show one session</strong> (<kbd>Alt</kbd>+<kbd>T</kbd>), and the
+                    <strong>Tile layout</strong>. See <a href="#tabs">Several sessions</a>.
+                  </li>
+                  <li>
+                    <strong>Full screen</strong>. In full screen, keys such as <kbd>Ctrl</kbd>+<kbd
+                      >W</kbd
+                    >
+                    and <kbd>F11</kbd> go to the IBM i instead of the browser.
+                  </li>
+                </ul>
               </li>
               <li>
                 <strong>Colour for</strong> the system: your own colour for its tab, or
                 <strong>Use the system's colour</strong>.
               </li>
-              <li>
-                <strong>Share this session…</strong> and <strong>Disconnect</strong>, while
-                connected.
-              </li>
-              <li><strong>Show sharing panel</strong> and <strong>Show keys panel</strong>.</li>
+              <li><strong>Disconnect</strong>, while connected.</li>
               <li><strong>Administration</strong>, for administrators.</li>
-              <li><strong>Full screen</strong> and <strong>Show session log</strong>.</li>
+              <li>
+                <strong>Show session log</strong>: everything the session did, including what used
+                to be its status.
+              </li>
               <li><strong>Help</strong>: this guide.</li>
               <li><strong>Sign out</strong>.</li>
             </ul>
@@ -334,7 +337,7 @@
               <kbd>Ctrl</kbd>+<kbd>V</kbd> types the text from the cursor as if you typed it. Each
               new line goes to the same column one row down, and a tab moves to the next field.
               Paste never presses Enter, so check the screen and press Enter yourself. If the IBM i
-              refuses a character, pasting stops there and the status says why.
+              refuses a character, pasting stops there and a note under the bar says why.
             </p>
             <h3>Copy a table</h3>
             <p>On a screen with a list:</p>
@@ -363,26 +366,30 @@
               >
               opens another; <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>0</kbd> switch
               between them. A tab's name is the title of its screen. Close a tab with its
-              <strong>×</strong>, a middle-click, or <kbd>Delete</kbd>
-              while the tabs have the focus. Right-click a tab for its
-              <a href="#looks">Session options</a>. How many sessions you may have on a system is
-              set by your administrator; the IBM i itself allows three per user, ACS included.
+              <strong>×</strong>, a middle-click, or <kbd>Delete</kbd> while the tabs have the
+              focus. The active tab's <strong>⚙</strong>, a right-click on any tab, or
+              <kbd>Alt</kbd>+<kbd>O</kbd> opens its <a href="#looks">Session options</a>. How many
+              sessions you may have on a system is set by your administrator; the IBM i itself
+              allows three per user, ACS included.
             </p>
             <h3>Tiles: several sessions at once</h3>
             <p>
-              The <strong>Tile</strong> button in the top bar (or <kbd>Alt</kbd>+<kbd>T</kbd>, or
-              <strong>Tile the sessions</strong> in the menu) shows your tabs side by side, up to 3
-              wide and 3 tall. Each tile is named and coloured like its tab, and every screen keeps
-              updating. Your keys go to the outlined tile, the active tab: click another tile, or
-              press <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>0</kbd>, to type there. Press
-              Tile again to go back to one session.
+              <strong>Tile the sessions</strong> in the menu's View options (or
+              <kbd>Alt</kbd>+<kbd>T</kbd>) shows your tabs side by side, up to 3 wide and 3 tall.
+              Each tile is named and coloured like its tab, and every screen keeps updating. Each
+              tile's title bar has its session's lock, <strong>⚙</strong> (Session options) and
+              <strong>×</strong>. Your keys go to the outlined tile, the active tab: click another
+              tile, or press <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>0</kbd>, to type
+              there. Press <strong>Show one session</strong> (or <kbd>Alt</kbd>+<kbd>T</kbd> again)
+              goes back to one session.
             </p>
             <p>
-              <strong>Tile layout</strong> in the menu chooses the grid. <strong>Auto</strong> picks
-              the grid for the number of sessions: one alone, two side by side, 3 or 4 as 2×2, 5 or
-              6 as 3×2, and 7 or more as 3×3. 2×1, 1×2, 3×1, 2×2, 3×2 and 3×3 are columns × rows.
-              With more tabs than tiles, the tabs you used most recently show. An empty tile has a
-              <strong>New session</strong> button. Full screen while tiled shows all the tiles.
+              <strong>Tile layout</strong>, in View options, chooses the grid.
+              <strong>Auto</strong> picks the grid for the number of sessions: one alone, two side
+              by side, 3 or 4 as 2×2, 5 or 6 as 3×2, and 7 or more as 3×3. 2×1, 1×2, 3×1, 2×2, 3×2
+              and 3×3 are columns × rows. With more tabs than tiles, the tabs you used most recently
+              show. An empty tile has a <strong>New session</strong> button. Full screen while tiled
+              shows all the tiles.
             </p>
             <h3>Sessions wait for you</h3>
             <p>
@@ -525,8 +532,8 @@
             </p>
             <ol>
               <li>
-                Choose <strong>Share this session…</strong> in the menu, or <strong>+</strong> on
-                the Share panel.
+                Open the Share panel (its tab on the right edge, or <kbd>Alt</kbd>+<kbd>S</kbd>) and
+                press <strong>+</strong>.
               </li>
               <li>Under <strong>Add a person</strong>, type a name and pick them.</li>
               <li>
@@ -731,8 +738,9 @@
             <h2>Themes and session options</h2>
             <p>
               Each session has its own <strong>Session options</strong>: open them with
-              <kbd>Alt</kbd>+<kbd>O</kbd>, <strong>Session options…</strong> in the menu, or a
-              right-click on the session's tab. Every change shows on the screen behind at once.
+              <kbd>Alt</kbd>+<kbd>O</kbd>, the <strong>⚙</strong> on the session's tab (or its
+              tile's title bar when tiled), or a right-click on the session's tab. Every change
+              shows on the screen behind at once.
             </p>
             <figure class="help-narrow">
               <img src="/help/options.png" alt="The Session options dialog" />
@@ -812,14 +820,19 @@
           <section id="pc-commands">
             <h2>PC commands a program runs</h2>
             <p>
-              Some IBM i programs run a command on your PC with STRPCCMD. A browser can't run
-              programs on your PC, so GreenGlow shows the command in a dialog instead, and the
-              program goes on as it does in ACS. Press <strong>Copy</strong>, then paste the command
-              into a Run prompt (<kbd>Windows</kbd>+<kbd>R</kbd>) to run it.
+              Some IBM i programs run a command on your PC with STRPCCMD, and the program goes on as
+              it does in ACS.
             </p>
             <p>
-              When the command opens a web page, the dialog shows its address, with a button that
-              opens it in a new window.
+              When the command opens a web page in a browser (Chrome, Edge, Firefox and so on, or
+              your default browser), GreenGlow opens the page at once: in a new tab, or a new window
+              when GreenGlow is installed as an app. If the browser won't let it, a dialog shows the
+              address with a button that opens it.
+            </p>
+            <p>
+              A browser can't run other programs on your PC, so for any other command GreenGlow
+              shows it in a dialog. Press <strong>Copy</strong>, then paste it into a Run prompt
+              (<kbd>Windows</kbd>+<kbd>R</kbd>) to run it.
             </p>
           </section>
 

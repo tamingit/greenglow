@@ -83,6 +83,7 @@
 }
 
 .tab-close,
+.tab-options,
 .tab-add {
   display: grid;
   flex: none;
@@ -101,6 +102,21 @@
   opacity: 0.6;
 }
 
+/* The active session's options, before its ×. */
+.tab-options {
+  width: 1.375rem;
+  height: 1.375rem;
+  opacity: 0.6;
+}
+
+/* Tiled, each tile's title bar has the lock, ⚙ and × (tiles.css). */
+.tab-list[data-tiled] .tab-lock,
+.tab-list[data-tiled] .tab-options,
+.tab-list[data-tiled] .tab-close {
+  display: none;
+}
+
+.tab-options:hover,
 .tab-close:hover,
 .tab-add:hover:not(:disabled) {
   background: color-mix(in srgb, var(--page-fg) 10%, transparent);

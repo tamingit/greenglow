@@ -2,7 +2,8 @@
 // it shows and coloured for its system, with a lock for how its connection is protected (green
 // verified TLS, yellow TLS without a check, red plain Telnet), a close button each and a + for
 // a new one. Alt+1 to Alt+0 go to the first ten tabs, and Alt+N opens a new one (main.ts); a
-// right-click on a tab opens its Session options, as Alt+O does for the active one. It is
+// right-click on a tab opens its Session options, as Alt+O and the active tab's ⚙ do. Tiled, each
+// tile's title bar has its session's lock, ⚙ and × instead (tiles.ts). It is
 // page chrome: the arrow keys move between tabs here and never reach the terminal.
 
 /** At most this many tabs: Alt+1 to Alt+9 and Alt+0 reach every one. */
@@ -52,6 +53,11 @@ export class TabStrip {
     this.#add.append(icon('M8 3v10M3 8h10'));
     this.#add.addEventListener('click', () => actions.add());
     root.append(this.#list, this.#add);
+  }
+
+  /** Tiled: each tile's title bar has the lock, Session options and ×, so the tabs don't. */
+  set tiled(on: boolean) {
+    this.#list.toggleAttribute('data-tiled', on);
   }
 
   /** Shows the tabs, with `active` selected. */
@@ -113,7 +119,10 @@ export class TabStrip {
     close.append(icon('M4.5 4.5l7 7M11.5 4.5l-7 7'));
     close.addEventListener('click', () => this.#actions.close(view.id));
     if (view.security) item.append(lock(view.security));
-    item.append(tab, close);
+    item.append(tab);
+    // The active session's options, on its tab: the window it shows in has no title bar.
+    if (selected) item.append(optionsButton(() => this.#actions.options(view.id), 'tab-options'));
+    item.append(close);
     return item;
   }
 
@@ -157,8 +166,42 @@ function icon(d: string): SVGSVGElement {
   return svg;
 }
 
+/** A ⚙ button that opens a session's Session options. */
+export function optionsButton(open: () => void, className: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.tabIndex = -1;
+  button.setAttribute('aria-label', 'Session options');
+  button.title = 'Session options (Alt+O)';
+  button.append(
+    icon(
+      'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75M3.4 3.4l1.25 1.25M11.35 11.35l1.25 1.25M3.4 12.6l1.25-1.25M11.35 4.65l1.25-1.25',
+    ),
+  );
+  button.addEventListener('click', open);
+  return button;
+}
+
+/** A × button that closes a session's tab. */
+export function closeButton(
+  title: string,
+  close: () => void,
+  className: string,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.tabIndex = -1;
+  button.setAttribute('aria-label', `Close ${title}`);
+  button.title = 'Close (Delete)';
+  button.append(icon('M4.5 4.5l7 7M11.5 4.5l-7 7'));
+  button.addEventListener('click', close);
+  return button;
+}
+
 /** The lock before a tab's title: closed for TLS, open for plain Telnet, and what it means in words. */
-function lock(security: NonNullable<TabView['security']>): HTMLElement {
+export function lock(security: NonNullable<TabView['security']>): HTMLElement {
   const box = document.createElement('span');
   box.className = 'tab-lock';
   box.dataset.security = security.state;

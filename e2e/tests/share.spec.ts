@@ -1,5 +1,13 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { connect, disconnect, expectScreen, signIn, signOnFake, type } from './helpers.ts';
+import {
+  connect,
+  disconnect,
+  expectScreen,
+  signIn,
+  signOnFake,
+  type,
+  openShare,
+} from './helpers.ts';
 
 /** The other people's browser contexts, closed after each test so they stop polling. */
 const others: BrowserContext[] = [];
@@ -18,8 +26,7 @@ async function share(
   owner: Page,
   people: [string, 'View-Only' | 'Full Access'][],
 ): Promise<string> {
-  await owner.click('.bar-menu summary');
-  await owner.click('#menu-share');
+  await openShare(owner);
   const dialog = owner.getByRole('dialog', { name: /Share your session/ });
   for (const [upn, access] of people) {
     await dialog.getByLabel('Add a person').fill(upn);
@@ -92,8 +99,7 @@ test.describe('sharing', () => {
       'share.owner has the keyboard. Take control to type.',
     );
 
-    await page.click('.bar-menu summary');
-    await page.click('#menu-share');
+    await openShare(page);
     const dialog = page.getByRole('dialog', { name: /Share your session/ });
     await dialog.getByRole('button', { name: 'Revoke' }).click();
     await expect(helper.getByRole('alertdialog', { name: 'Sharing stopped' })).toContainText(
@@ -123,8 +129,7 @@ test.describe('sharing', () => {
     await expect(helper.locator('#control-text')).toHaveText('You have the keyboard');
 
     // From the menu: each person, their access, and who is watching now.
-    await page.click('.bar-menu summary');
-    await page.click('#menu-share');
+    await openShare(page);
     const dialog = page.getByRole('dialog', { name: /Share your session/ });
     const people = dialog.getByRole('list', { name: 'Shared with', exact: true });
     const helperRow = people.locator('[data-upn="list.helper@example.com"]');
@@ -158,8 +163,7 @@ test.describe('sharing', () => {
     await connect(page, 'Fake IBM i');
     const dialog = page.getByRole('dialog', { name: /Share your session/ });
     const open = async () => {
-      await page.click('.bar-menu summary');
-      await page.click('#menu-share');
+      await openShare(page);
       await expect(dialog).toBeVisible();
     };
 
@@ -357,5 +361,22 @@ test.describe('sharing', () => {
     await stranger.goto(link);
     await expect(stranger.locator('#status-text')).toContainText(/isn.t for you/);
     await expect(stranger.getByRole('table', { name: /Your open session/ })).toHaveCount(0);
+  });
+
+  test('the Share panel’s × gives the screen its room back, as the other panels’ do', async ({
+    page,
+  }) => {
+    await signIn(page, 'share.close@example.com');
+    await connect(page, 'Fake IBM i');
+    const html = page.locator('html');
+    await page.keyboard.press('Alt+S');
+    await expect(html).toHaveAttribute('data-side', 'sharing');
+    await page.getByRole('button', { name: 'Close sharing panel' }).click();
+    await expect(html).not.toHaveAttribute('data-side', /./);
+    await expect(page.locator('#terminal')).toBeFocused();
+    await expect(page.locator('.side-tab[data-side="sharing"]')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 });

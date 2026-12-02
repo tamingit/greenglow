@@ -26,35 +26,12 @@
           <span id="control-text" role="status"></span>
           <button id="take-control" type="button" class="bar-btn">Take control</button>
         </span>
-        <div id="status" class="bar-status" role="status" aria-atomic="true" data-state="idle">
-          <span class="bar-status-dot" aria-hidden="true"></span>
-          <span id="status-text" class="bar-status-text">Loading targets…</span>
+        <!-- What the page last did: read out by screen readers; warnings show as a toast. -->
+        <div id="status" class="visually-hidden" role="status" aria-atomic="true" data-state="idle">
+          <span id="status-text">Loading targets…</span>
         </div>
 
-        <button
-          id="tile"
-          type="button"
-          class="bar-btn bar-btn-icon bar-tile"
-          aria-label="Tile"
-          aria-pressed="false"
-          title="Tile the sessions (Alt+T)"
-        >
-          <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 2.5h5v5H2ZM9 2.5h5v5H9ZM2 9.5h5v4H2ZM9 9.5h5v4H9Z" />
-          </svg>
-        </button>
-
-        <button
-          id="fullscreen"
-          type="button"
-          class="bar-btn bar-btn-icon bar-fullscreen"
-          aria-label="Full screen"
-          title="Full screen"
-        >
-          <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
-          </svg>
-        </button>
+        <p id="toast" class="bar-toast" aria-hidden="true" hidden></p>
 
         <details id="bar-menu" class="bar-menu">
           <summary class="bar-btn bar-btn-icon" aria-label="Menu" title="Menu">
@@ -67,42 +44,23 @@
               <span id="user-name" class="bar-menu-user-name"></span>
               <span id="user-upn" class="bar-menu-user-upn"></span>
             </div>
-            <div id="menu-status" class="bar-menu-status" data-state="idle">
-              <span class="bar-status-dot" aria-hidden="true"></span>
-              <span id="menu-status-text"></span>
-            </div>
-            <div class="bar-menu-section">
-              <span id="appearance-label" class="bar-menu-heading">Light or dark</span>
-              <div
-                id="appearance"
-                class="bar-segmented"
-                role="radiogroup"
-                aria-labelledby="appearance-label"
-              ></div>
-            </div>
-            <button id="menu-options" type="button" class="bar-menu-item">
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M8 1.5a6.5 6.5 0 1 0 0 13c.9 0 1.3-.7 1-1.4-.4-.9.2-1.6 1.1-1.6h1.4a3 3 0 0 0 3-3A6.5 6.5 0 0 0 8 1.5ZM4.5 8h.01M6 5h.01M10 5h.01"
-                />
-              </svg>
-              <span>Session options…</span>
-              <kbd class="bar-menu-key">Alt+O</kbd>
-            </button>
-            <button id="menu-tile" type="button" class="bar-menu-item" aria-pressed="false">
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2 2.5h5v5H2ZM9 2.5h5v5H9ZM2 9.5h5v4H2ZM9 9.5h5v4H9Z" />
-              </svg>
-              <span id="menu-tile-label">Tile the sessions</span>
-            </button>
-            <div class="bar-menu-section">
-              <span id="tile-layout-label" class="bar-menu-heading">Tile layout</span>
-              <div
-                id="tile-layout"
-                class="bar-segmented"
-                role="radiogroup"
-                aria-labelledby="tile-layout-label"
-              ></div>
+            <div class="bar-menu-sub">
+              <button
+                id="menu-view"
+                type="button"
+                class="bar-menu-item"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="view-options"
+              >
+                <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+                  />
+                </svg>
+                <span>View options</span>
+                <span class="bar-menu-key" aria-hidden="true">▸</span>
+              </button>
             </div>
             <div id="color-section" class="bar-menu-section" hidden>
               <span id="color-label" class="bar-menu-heading">Colour</span>
@@ -113,44 +71,11 @@
                 </button>
               </div>
             </div>
-            <button id="menu-share" type="button" class="bar-menu-item" hidden>
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M11.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM4.5 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM11.5 14.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6.3 7l3.4-2M6.3 9l3.4 2"
-                />
-              </svg>
-              Share this session…
-            </button>
             <button id="menu-disconnect" type="button" class="bar-menu-item" hidden>
               <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M8 1.5v6M4.5 3.8a5.5 5.5 0 1 0 7 0" />
               </svg>
               Disconnect
-            </button>
-            <button
-              id="menu-sharing"
-              type="button"
-              class="bar-menu-item"
-              aria-controls="sharing-panel"
-              aria-expanded="false"
-            >
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2.5 2.5h11v11h-11ZM9.5 2.5v11" />
-              </svg>
-              <span id="menu-sharing-label">Show sharing panel</span>
-            </button>
-            <button
-              id="menu-keys-panel"
-              type="button"
-              class="bar-menu-item"
-              aria-controls="keys-panel"
-              aria-expanded="false"
-            >
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="1.5" y="4" width="13" height="8.5" rx="1.5" />
-                <path d="M4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 10h6" />
-              </svg>
-              <span id="menu-keys-panel-label">Show keys panel</span>
             </button>
             <a id="menu-admin" class="bar-menu-item" href="admin.html" hidden>
               <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -158,12 +83,6 @@
               </svg>
               Administration
             </a>
-            <button id="menu-fullscreen" type="button" class="bar-menu-item">
-              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
-              </svg>
-              Full screen
-            </button>
             <button
               id="menu-log"
               type="button"
@@ -192,6 +111,45 @@
               </button>
             </form>
             <p class="bar-menu-foot">GreenGlow Connect</p>
+          </div>
+          <div
+            id="view-options"
+            class="bar-menu-popout"
+            role="group"
+            aria-label="View options"
+            hidden
+          >
+            <div class="bar-menu-section">
+              <span id="appearance-label" class="bar-menu-heading">Light or dark</span>
+              <div
+                id="appearance"
+                class="bar-segmented"
+                role="radiogroup"
+                aria-labelledby="appearance-label"
+              ></div>
+            </div>
+            <button id="menu-tile" type="button" class="bar-menu-item" aria-pressed="false">
+              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 2.5h5v5H2ZM9 2.5h5v5H9ZM2 9.5h5v4H2ZM9 9.5h5v4H9Z" />
+              </svg>
+              <span id="menu-tile-label">Tile the sessions</span>
+              <kbd class="bar-menu-key">Alt+T</kbd>
+            </button>
+            <div class="bar-menu-section">
+              <span id="tile-layout-label" class="bar-menu-heading">Tile layout</span>
+              <div
+                id="tile-layout"
+                class="bar-segmented"
+                role="radiogroup"
+                aria-labelledby="tile-layout-label"
+              ></div>
+            </div>
+            <button id="menu-fullscreen" type="button" class="bar-menu-item">
+              <svg class="bar-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+              </svg>
+              Full screen
+            </button>
           </div>
         </details>
       </div>

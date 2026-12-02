@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { connect, expectScreen, signIn, signOnFake } from './helpers.ts';
+import { connect, expectScreen, signIn, signOnFake, viewOptions } from './helpers.ts';
 
 const tabs = (page: Page) => page.getByRole('tablist', { name: 'Sessions' }).getByRole('tab');
 
@@ -171,9 +171,8 @@ test.describe('session tabs', () => {
     await page.keyboard.press('Alt+N');
     await expect(tabs(page)).toHaveText(['IBM i Main Menu', 'Sign On']);
 
-    const tile = page.getByRole('button', { name: 'Tile', exact: true });
-    await tile.click();
-    await expect(tile).toHaveAttribute('aria-pressed', 'true');
+    await (await viewOptions(page)).getByRole('button', { name: /Tile the sessions/ }).click();
+    await expect(page.locator('#menu-tile')).toHaveAttribute('aria-pressed', 'true');
     const tiles = page.locator('.tile:visible');
     await expect(tiles).toHaveCount(2);
     // The active tab's tile holds the terminal; the other shows its own screen.
@@ -203,8 +202,7 @@ test.describe('session tabs', () => {
   test('a tile layout with more cells than tabs offers a new session', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await signIn(page, 'tabs.layout@example.com');
-    await page.click('.bar-menu summary');
-    await page.locator('label[for="tile-layout-2x2"]').click();
+    await (await viewOptions(page)).locator('label[for="tile-layout-2x2"]').click();
     await expect(page.locator('.tile:visible')).toHaveCount(4);
     await expect(page.locator('.tile[data-empty]:visible')).toHaveCount(3);
     await page.locator('.tile-add:visible').first().click();

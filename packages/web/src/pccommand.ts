@@ -1,11 +1,13 @@
-// STRPCCMD: a program on the IBM i asks the display to run a command on the PC. A browser
-// can't run PC programs, so the page shows the command in a dialog for the user to copy into
-// a Run prompt (Windows+R). When the command holds a web address (start, explorer, rundll32
-// url.dll,FileProtocolHandler, or the bare address), the dialog also offers to open it in a
-// new window. Nothing opens or runs by itself. The engine has already answered the IBM i
-// with Enter, as ACS does, so the program goes on while the dialog shows.
+// STRPCCMD: a program on the IBM i asks the display to run a command on the PC. When the command
+// runs a web browser on an http or https address (a browser by name, or start, explorer,
+// rundll32 url.dll,FileProtocolHandler or the bare address, which use the default one), the page
+// opens it at once: in a new tab, or a new window in the installed app. Anything else is shown
+// in a dialog for the user to copy into a Run prompt (Windows+R), with a button to open a web
+// address it holds; so is a page the browser wouldn't let open by itself. No PC program ever
+// runs. The engine has already answered the IBM i with Enter, as ACS does, so the program goes
+// on meanwhile.
 //
-// Only http and https addresses are offered, never file: or a PC program.
+// Only http and https addresses are opened, never file: or a PC program.
 
 import { button, h } from './admin/dom.ts';
 import { closeOnBackdrop } from './notice.ts';
@@ -28,14 +30,46 @@ export function webAddress(command: string): string | undefined {
   }
 }
 
+/**
+ * Whether a command runs a web browser: one by name, or a way of handing an address to the
+ * default one (start, explorer, rundll32 url.dll,FileProtocolHandler, or the address alone).
+ */
+export function runsBrowser(command: string): boolean {
+  const browser =
+    /(^|[\\/"\s])(chrome|msedge|microsoft-edge|iexplore|firefox|opera|brave|vivaldi|chromium)(\.exe)?(["\s:]|$)/i;
+  const handOver =
+    /^\s*(cmd(\.exe)?\s+\/[ck]\s+)?(start|explorer(\.exe)?)\b|url\.dll,\s*FileProtocolHandler|^\s*"?https?:\/\//i;
+  return browser.test(command) || handOver.test(command);
+}
+
+/** Whether the page runs as the installed app, in a window of its own. */
+function installed(): boolean {
+  return ['standalone', 'window-controls-overlay', 'minimal-ui'].some(
+    (mode) => typeof matchMedia === 'function' && matchMedia(`(display-mode: ${mode})`).matches,
+  );
+}
+
+/**
+ * Opens a web page a PC command asked for: a new tab, or a new window in the installed app.
+ * False when the browser refused (it lets a page open one only just after a key or a click).
+ */
+export function openPage(url: string): boolean {
+  if (installed()) return openWindow(url);
+  // The server's Cross-Origin-Opener-Policy keeps the new page from reaching this one.
+  return window.open(url, '_blank') !== null;
+}
+
 /** Opens a page in a window of its own, most of the size of the screen. */
-function openWindow(url: string): void {
+function openWindow(url: string): boolean {
   const width = Math.round(screen.availWidth * 0.8);
   const height = Math.round(screen.availHeight * 0.8);
   const left = Math.round((screen.availWidth - width) / 2);
   const top = Math.round((screen.availHeight - height) / 2);
   // The server's Cross-Origin-Opener-Policy keeps the new page from reaching this one.
-  window.open(url, '_blank', `popup,width=${width},height=${height},left=${left},top=${top}`);
+  return (
+    window.open(url, '_blank', `popup,width=${width},height=${height},left=${left},top=${top}`) !==
+    null
+  );
 }
 
 /**

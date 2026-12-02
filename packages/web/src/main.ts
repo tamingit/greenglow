@@ -61,7 +61,7 @@ import { listSaved, type SavedSession } from './saved.ts';
 import { openSessionOptions } from './sessionoptions.ts';
 import './sessionoptions.css';
 import { SoftKeyboard } from './softkeys.ts';
-import { showPcCommand } from './pccommand.ts';
+import { openPage, runsBrowser, showPcCommand, webAddress } from './pccommand.ts';
 import './style.css';
 import './terminal.css';
 import './classic.css';
@@ -88,20 +88,18 @@ interface TargetInfo {
   theme?: string | null;
 }
 
-const fullscreenButton = element<HTMLButtonElement>('#fullscreen');
-const tileButton = element<HTMLButtonElement>('#tile');
 const menuTile = element<HTMLButtonElement>('#menu-tile');
 const menuTileLabel = element<HTMLElement>('#menu-tile-label');
 const tileLayoutGroup = element<HTMLElement>('#tile-layout');
 const workspace = element<HTMLElement>('.workspace');
 const appearanceGroup = element<HTMLElement>('#appearance');
-const menuOptions = element<HTMLButtonElement>('#menu-options');
 const menu = element<HTMLDetailsElement>('#bar-menu');
-const menuStatus = element<HTMLElement>('#menu-status');
-const menuStatusText = element<HTMLElement>('#menu-status-text');
 const menuFullscreen = element<HTMLButtonElement>('#menu-fullscreen');
 const statusChip = element<HTMLElement>('#status');
 const statusText = element<HTMLElement>('#status-text');
+const toast = element<HTMLElement>('#toast');
+const menuView = element<HTMLButtonElement>('#menu-view');
+const viewOptions = element<HTMLElement>('#view-options');
 const inUse = element<HTMLElement>('#in-use');
 const inUseMessage = element<HTMLElement>('#in-use-message');
 const retryButton = element<HTMLButtonElement>('#retry');
@@ -116,10 +114,7 @@ const menuLogLabel = element<HTMLElement>('#menu-log-label');
 const control = element<HTMLElement>('#control');
 const controlText = element<HTMLElement>('#control-text');
 const takeControl = element<HTMLButtonElement>('#take-control');
-const menuShare = element<HTMLButtonElement>('#menu-share');
 const menuDisconnect = element<HTMLButtonElement>('#menu-disconnect');
-const menuSharing = element<HTMLButtonElement>('#menu-sharing');
-const menuSharingLabel = element<HTMLElement>('#menu-sharing-label');
 const userName = element<HTMLElement>('#user-name');
 const userUpn = element<HTMLElement>('#user-upn');
 const appBar = element<HTMLElement>('.app-bar');
@@ -236,6 +231,14 @@ const tiles = new Tiles(workspace, stage, classicLook, {
     if (tab) activate(tab);
   },
   add: () => newSession(),
+  close(id) {
+    const tab = tabs.find((t) => t.id === id);
+    if (tab) closeTab(tab);
+  },
+  options(id) {
+    const tab = tabs.find((t) => t.id === id);
+    if (tab) sessionOptions(tab);
+  },
 });
 
 /** How the status dot shows the session: grey, amber, green or red. */
@@ -433,14 +436,27 @@ function setStatus(text: string, state: StatusState, tab = active): void {
   if (tab === active) paintStatus();
 }
 
+/**
+ * The active tab's status: read out by screen readers (the bar shows none), and a warning or an
+ * error shows for a few seconds under the bar, so a key that did nothing says why.
+ */
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let toasted = '';
 function paintStatus(): void {
   const { text, state } = active.status;
   statusText.textContent = text;
-  statusChip.title = text;
   statusChip.dataset.state = state;
-  // The bar may cut the message short; the menu always shows all of it.
-  menuStatusText.textContent = text;
-  menuStatus.dataset.state = state;
+  const key = `${state}:${text}`;
+  if ((state === 'warn' || state === 'error') && key !== toasted) {
+    toast.textContent = text;
+    toast.dataset.state = state;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast.hidden = true), state === 'error' ? 10_000 : 6_000);
+  } else if (state !== 'warn' && state !== 'error') {
+    toast.hidden = true;
+  }
+  toasted = key;
 }
 
 /** How a target's connection is protected, for the bar's badge and the overlay's tiles. */
@@ -557,7 +573,6 @@ function setConnected(tab: Tab, open: boolean): void {
 /** The bar and the notices for the active tab. */
 function paintBar(): void {
   menuDisconnect.hidden = !active.connected;
-  menuShare.hidden = demo || !(active.connected && active.live && active.role === 'owner');
   showSecurity();
   paintStatus();
   paintControl();
@@ -596,6 +611,7 @@ function showTiles(): void {
         ...tabView(tab),
         connected: tab.connected,
         screen: tab.session?.screen,
+        security: tabView(tab).security,
         look: shown.look,
         colors: shown.screen,
         size: sizeOf(tab.view),
@@ -752,8 +768,18 @@ function alarm(): void {
 }
 
 /** STRPCCMD: shows the command, to copy into a Run prompt, and any web address in it. */
+/**
+ * A PC command the IBM i asked this browser, at the keyboard, to run: a web page a browser was
+ * to open opens at once; anything else, or a page the browser refused to open, shows in a dialog.
+ */
 function pcCommand(tab: Tab, label: string, command: string): void {
-  const url = showPcCommand(command, label);
+  const url = webAddress(command);
+  if (url && runsBrowser(command) && openPage(url)) {
+    logLine(`STRPCCMD: ${command} (opened ${url})`, tab);
+    setStatus(`${label}: opened ${url}`, 'ok', tab);
+    return;
+  }
+  showPcCommand(command, label);
   logLine(`STRPCCMD: ${command}${url ? ` (URL ${url})` : ''}`, tab);
 }
 
@@ -914,7 +940,6 @@ async function loadUser(): Promise<void> {
   if (demo) {
     // Guests have no one to share with: no Share panel, tab or menu item.
     document.documentElement.dataset.demo = '';
-    menuSharing.hidden = true;
     for (const tab of sideTabs) if (tab.dataset.side === 'sharing') tab.hidden = true;
     if (openSide === 'sharing') showSide(undefined);
     // The demo's fake IBM i has no file server yet: no Files panel or tab.
@@ -1380,8 +1405,6 @@ function showSharingFacts(): void {
 }
 
 // The keys panel: F1 to F24 and the keys most used.
-const menuKeysPanel = element<HTMLButtonElement>('#menu-keys-panel');
-const menuKeysPanelLabel = element<HTMLElement>('#menu-keys-panel-label');
 const keyPanel = new KeyPanel(
   element<HTMLElement>('#keys-panel'),
   // Back to the screen after a press, even when the focus was in the panel (Other keys).
@@ -1625,10 +1648,6 @@ function showSide(side: Side | undefined): void {
   if (side) document.documentElement.dataset.side = side;
   else delete document.documentElement.dataset.side;
   for (const tab of sideTabs) tab.setAttribute('aria-expanded', String(tab.dataset.side === side));
-  menuSharing.setAttribute('aria-expanded', String(side === 'sharing'));
-  menuSharingLabel.textContent = side === 'sharing' ? 'Hide sharing panel' : 'Show sharing panel';
-  menuKeysPanel.setAttribute('aria-expanded', String(side === 'keys'));
-  menuKeysPanelLabel.textContent = side === 'keys' ? 'Hide keys panel' : 'Show keys panel';
   try {
     storage()?.setItem(SIDE_KEY, side ?? '');
   } catch {
@@ -1647,14 +1666,6 @@ function toggleSide(side: Side): void {
 }
 for (const tab of sideTabs)
   tab.addEventListener('click', () => toggleSide(tab.dataset.side as Side));
-menuKeysPanel.addEventListener('click', () => {
-  menu.open = false;
-  toggleSide('keys');
-});
-menuSharing.addEventListener('click', () => {
-  menu.open = false;
-  toggleSide('sharing');
-});
 
 function showInUse(tab: Tab, target: string, label: string, deviceName: string): void {
   tab.inUse = { target, label, deviceName };
@@ -1900,10 +1911,6 @@ function shareActive(): void {
 takeControl.addEventListener('click', () => {
   if (active.session instanceof RemoteSession) active.session.takeControl();
   focusScreen();
-});
-menuShare.addEventListener('click', () => {
-  menu.open = false;
-  shareActive();
 });
 menuDisconnect.addEventListener('click', () => {
   menu.open = false;
@@ -2337,7 +2344,6 @@ function sessionOptions(tab = active): void {
     closed: focusScreen,
   });
 }
-menuOptions.addEventListener('click', () => sessionOptions());
 
 async function fullScreen(): Promise<void> {
   menu.open = false;
@@ -2349,7 +2355,6 @@ async function fullScreen(): Promise<void> {
   await keyboard?.lock?.().catch(() => undefined);
   focusScreen();
 }
-fullscreenButton.addEventListener('click', () => void fullScreen());
 
 // Tiles: the tabs side by side, up to 3 wide and 3 tall (tiles.ts). On or off, and the layout,
 // kept per browser.
@@ -2362,8 +2367,7 @@ function setTiled(on: boolean, save = true): void {
   // Moving the terminal between tiles would leave full screen; leave it cleanly first.
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   tiles.on = on;
-  tileButton.setAttribute('aria-pressed', String(on));
-  tileButton.title = on ? 'Show one session (Alt+T)' : 'Tile the sessions (Alt+T)';
+  strip.tiled = on;
   menuTile.setAttribute('aria-pressed', String(on));
   menuTileLabel.textContent = on ? 'Show one session' : 'Tile the sessions';
   if (save)
@@ -2409,7 +2413,6 @@ tileLayoutGroup.addEventListener('change', (event) => {
   }
   if (!tiles.on) setTiled(true);
 });
-tileButton.addEventListener('click', () => setTiled(!tiles.on));
 menuTile.addEventListener('click', () => setTiled(!tiles.on));
 let logSaved: string | null = null;
 try {
@@ -2447,8 +2450,29 @@ document.addEventListener('click', (event) => {
 });
 menu.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !menu.open) return;
+  // Esc in View options closes just that, back to its item.
+  if (menuView.getAttribute('aria-expanded') === 'true') {
+    event.preventDefault();
+    showViewOptions(false);
+    menuView.focus();
+    return;
+  }
   menu.open = false;
   menu.querySelector('summary')?.focus();
+});
+
+/** View options: light or dark, tiles and full screen, pulled out beside the menu. */
+function showViewOptions(open: boolean): void {
+  viewOptions.hidden = !open;
+  menuView.setAttribute('aria-expanded', String(open));
+}
+menuView.addEventListener('click', () => {
+  const open = menuView.getAttribute('aria-expanded') !== 'true';
+  showViewOptions(open);
+  if (open) viewOptions.querySelector<HTMLElement>('input:checked, button')?.focus();
+});
+menu.addEventListener('toggle', () => {
+  if (!menu.open) showViewOptions(false);
 });
 window.addEventListener('beforeunload', (event) => {
   // The server keeps sessions for idleMinutes; with none, leaving ends them.

@@ -250,6 +250,9 @@ public sealed class Connection
 
     private readonly bool _debug;
 
+    /// <summary>The hidden text last reported (DEBUG_CONNECTION), to report it only when it changes.</summary>
+    private string? _hiddenReported;
+
     public TerminalModel Terminal { get; }
 
     /// <summary>A user and password substitute went to the IBM i during negotiation (see <see cref="AutoSignOn"/>).</summary>
@@ -376,7 +379,19 @@ public sealed class Connection
                 var applied = DataStream.ApplyRecord(_screen, parsed.Record, Terminal.Wide);
                 result.Events.AddRange(applied.Events);
                 var pc = applied.Changed ? PcCommands.Find(parsed.Record.Data, _screen.Buffer) : null;
-                if (_debug) result.Events.AddRange(Diagnostics.Explain(parsed.Record, applied, pc is not null));
+                if (_debug)
+                {
+                    result.Events.AddRange(Diagnostics.Explain(parsed.Record, applied, pc is not null));
+                    // As the host wrote it: typed-ahead keys haven't gone in yet. A restored screen
+                    // may hold what was typed, so it isn't read.
+                    if (applied.Changed && parsed.Record.Opcode != Opcode.RestoreScreen)
+                    {
+                        var hidden = Diagnostics.HiddenText(_screen.Snapshot());
+                        if (hidden is not null && hidden != _hiddenReported)
+                            result.Events.Add(new ConnectionEvent.Debug($"Hidden text on this screen: {hidden}"));
+                        _hiddenReported = hidden;
+                    }
+                }
                 if (pc is not null)
                 {
                     // Keys typed from now on wait for the program's next screen.

@@ -80,7 +80,10 @@ export interface SharingActions {
   leave(session: SessionInfo): void;
   /** The sessions shared with the user, or the people a session is shared with, changed. */
   changed(): void;
-  /** The panel closed from the keyboard: the keys go back to the screen. */
+  /**
+   * The panel closed itself (its × or Esc): the page gives back its room and the keys go
+   * back to the screen.
+   */
   closed(): void;
 }
 
@@ -154,7 +157,15 @@ export class SharingPanel {
     );
     this.#yoursList = h('ul', { class: 'sharing-list', 'aria-label': 'Sessions shared with you' });
     this.#status = h('p', { class: 'sharing-status', role: 'status' });
-    const close = button('×', () => this.close(), 'sharing-close');
+    // As Esc does: hidden alone, the page would keep the panel's room beside the screen.
+    const close = button(
+      '×',
+      () => {
+        this.close();
+        actions.closed();
+      },
+      'sharing-close',
+    );
     close.setAttribute('aria-label', 'Close sharing panel');
     close.title = 'Close (Esc)';
     root.replaceChildren(

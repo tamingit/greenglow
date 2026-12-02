@@ -7,7 +7,7 @@
 // appears in Playwright's own logs.
 
 import { expect, test, type Page } from '@playwright/test';
-import { cell, disconnect, expectScreen, screenText, signIn, type } from './helpers.ts';
+import { cell, disconnect, expectScreen, screenText, signIn, type, openShare } from './helpers.ts';
 
 const target = process.env.E2E_IBMI_TARGET;
 const user = process.env.E2E_IBMI_USER;
@@ -114,8 +114,7 @@ test.describe('live test system', () => {
     test.setTimeout(90_000);
     await signIn(page, LIVE_UPN);
     await signOnLive(page);
-    await page.click('.bar-menu summary');
-    await page.click('#menu-share');
+    await openShare(page);
     const dialog = page.getByRole('dialog', { name: /Share your session/ });
     await dialog.getByLabel('Add a person').fill('live.viewer@example.com');
     await page.getByRole('option', { name: /live\.viewer@example\.com/ }).click();

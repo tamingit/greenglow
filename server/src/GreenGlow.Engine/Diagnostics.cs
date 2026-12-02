@@ -1,7 +1,9 @@
 // What DEBUG_CONNECTION shows in the session owner's browser log: what the engine skipped or
-// couldn't handle in a host record, with the bytes, so a screen that misbehaves can be worked
-// out without a capture. Only host data is shown, never what the client sends, and never a
-// Restore Screen record, which can carry what was typed into nondisplay fields.
+// couldn't handle in a host record, with the bytes, and the hidden (nondisplay) text a screen
+// carries outside its input fields, so a screen that misbehaves can be worked out without a
+// capture. Only host data is shown, never what the client sends, never a Restore Screen record,
+// which can carry what was typed into nondisplay fields, and never the contents of an input
+// field, where a password is typed.
 
 namespace GreenGlow.Engine;
 
@@ -32,6 +34,52 @@ public static class Diagnostics
                 $"A screen like STRPCCMD's that wasn't recognised: \"PCO\" at byte {at} of {Describe(record)}, from byte {from}: " +
                 Dump(record.Data, from, MaxBytes));
         }
+    }
+
+    /// <summary>
+    /// The hidden text on a screen, outside its input fields: each run of nondisplay characters
+    /// that isn't blank, by row and column, then where the nondisplay input fields are (never
+    /// their contents). Null when the screen has neither. Read it as the host wrote the screen,
+    /// before typed-ahead keys go into it.
+    /// </summary>
+    public static string? HiddenText(ScreenSnapshot screen)
+    {
+        var size = screen.Buffer.Length;
+        var inField = new bool[size];
+        foreach (var field in screen.Fields)
+        {
+            var start = (field.Row - 1) * screen.Columns + field.Column - 1;
+            for (var i = Math.Max(0, start); i < Math.Min(size, start + field.Length); i++) inField[i] = true;
+        }
+        var parts = new List<string>();
+        var run = new System.Text.StringBuilder();
+        var runStart = -1;
+        void Flush()
+        {
+            var text = run.ToString();
+            var lead = text.Length - text.TrimStart().Length;
+            if (text.Trim().Length > 0)
+            {
+                var at = runStart + lead;
+                parts.Add($"{at / screen.Columns + 1},{at % screen.Columns + 1} \"{text.Trim()}\"");
+            }
+            run.Clear();
+            runStart = -1;
+        }
+        for (var i = 0; i < size; i++)
+        {
+            var b = screen.Buffer[i];
+            var hidden = !inField[i] && !Display.IsAttribute(b) && Display.IsNondisplay(screen.Attributes[i]);
+            // A run ends at a row's end, so each is placed by its own row and column.
+            if (!hidden || i % screen.Columns == 0) Flush();
+            if (!hidden) continue;
+            if (runStart < 0) runStart = i;
+            run.Append(b < 0x40 ? ' ' : Ebcdic.ToChar(b));
+        }
+        Flush();
+        foreach (var field in screen.Fields.Where(f => Display.IsNondisplay(f.Attribute)))
+            parts.Add($"{field.Row},{field.Column} a hidden input field, {field.Length} long (not shown)");
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
     private static string Describe(HostRecord record) =>

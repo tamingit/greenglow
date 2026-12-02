@@ -1,6 +1,7 @@
 // STRPCCMD: the fake IBM i's main menu option 5 asks to open a web page, option 6 to run a PC
-// program. The page shows each command in a dialog, with a button to open the web page; the
-// IBM i gets Enter either way and goes back to its menu.
+// program. The web page opens in a new tab at once; the program's command shows in a dialog
+// (as does the page when the browser won't open it). The IBM i gets Enter either way and goes
+// back to its menu.
 
 import { expect, test } from '@playwright/test';
 import { connect, endSessions, expectScreen, signIn, signOnFake, type } from './helpers.ts';
@@ -25,10 +26,26 @@ test.describe('STRPCCMD', () => {
     await endSessions(page);
   });
 
-  test('shows the command and opens its URL in a new window only when asked', async ({
+  test('opens a web page the command asks a browser for, in a new tab, with no dialog', async ({
     page,
     context,
   }) => {
+    const opened = context.waitForEvent('page');
+    await type(page, '5');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await opened).url()).toBe(PAGE);
+    await expect(page.getByRole('alertdialog', { name: 'PC command' })).toHaveCount(0);
+    await expectScreen(page, /PC command started/);
+  });
+
+  test('shows the page in a dialog to open when the browser won’t open it by itself', async ({
+    page,
+    context,
+  }) => {
+    // As a browser does without a recent key or click: window.open gives nothing.
+    await page.evaluate(() => {
+      window.open = () => null;
+    });
     await type(page, '5');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('alertdialog', { name: 'PC command' });
@@ -37,13 +54,9 @@ test.describe('STRPCCMD', () => {
     );
     await expect(dialog).toContainText('A URL has been detected');
     await expect(dialog).toContainText(PAGE);
-    // The IBM i got its Enter already; nothing opened by itself.
     await expectScreen(page, /PC command started/);
     expect(context.pages()).toHaveLength(1);
-
-    const opened = context.waitForEvent('page');
-    await dialog.getByRole('button', { name: /open the URL in a new window/ }).click();
-    await expect.poll(async () => (await opened).url()).toBe(PAGE);
+    await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
   });
 

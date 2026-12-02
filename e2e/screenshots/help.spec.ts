@@ -167,8 +167,8 @@ test.describe.serial('help screenshots', () => {
     await page.screenshot({ path: path.join(userDir, 'context.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
 
-    // Session options, then the list in the Green theme.
-    await (await menu(page)).getByText('Session options…').click();
+    // Session options (the active tab's ⚙), then the list in the Green theme.
+    await page.locator('.tab-options').click();
     const options = page.getByRole('dialog', { name: 'Session options' });
     await options.getByRole('group', { name: 'Theme' }).getByText('Green', { exact: true }).click();
     await shotOf(page, options, 'options.png');
@@ -186,8 +186,9 @@ test.describe.serial('help screenshots', () => {
     await shotOf(page, keys, 'keys.png', keys.getByRole('button', { name: 'Enter', exact: true }));
     await page.keyboard.press('Alt+K');
 
-    // Sharing: the dialog, then the panel with the friend watching.
-    await (await menu(page)).getByText('Share this session…').click();
+    // Sharing: the dialog (from the Share panel's +), then the panel with the friend watching.
+    await page.locator('.side-tab[data-side="sharing"]').click();
+    await page.getByRole('button', { name: 'Share with someone' }).click();
     const dialog = page.locator('.share-dialog');
     await dialog.getByLabel('Add a person').fill(FRIEND);
     await page.getByRole('option', { name: new RegExp(FRIEND.replace('.', '\\.')) }).click();
@@ -202,7 +203,7 @@ test.describe.serial('help screenshots', () => {
     await signIn(friend, FRIEND);
     await friend.goto(link);
     await expectScreen(friend, /Work with Placeholder Items/);
-    await page.keyboard.press('Alt+S');
+    // The Share panel is still out from opening the dialog.
     const sharing = page.getByRole('complementary', { name: 'Sharing' });
     await expect(sharing.getByText('sam.ortiz')).toBeVisible();
     await shotOf(page, sharing, 'sharing-panel.png', sharing.getByText('None now.'));
@@ -244,7 +245,7 @@ test.describe.serial('help screenshots', () => {
     await page.keyboard.press('Alt+P');
 
     // Customize colours, from Session options.
-    await (await menu(page)).getByText('Session options…').click();
+    await page.locator('.tab-options').click();
     await options.getByRole('button', { name: 'Customize colours…' }).click();
     const theme = page.locator('.theme-dialog');
     await expect(theme).toBeVisible();

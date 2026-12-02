@@ -45,13 +45,28 @@ export async function connect(page: Page, label: string): Promise<void> {
   await expectScreen(page, /Sign On|User/);
 }
 
-/** Opens the active tab's Session options from the menu; Done or Esc closes it. */
+/** Opens the active tab's Session options from its tab's ⚙; Done or Esc closes it. */
 export async function sessionOptions(page: Page): Promise<Locator> {
-  await page.click('.bar-menu summary');
-  await page.getByRole('button', { name: /^Session options/ }).click();
+  await page.locator('.tab-options').click();
   const dialog = page.getByRole('dialog', { name: 'Session options' });
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+/** Opens View options, beside the menu, and returns it. */
+export async function viewOptions(page: Page): Promise<Locator> {
+  await page.click('.bar-menu summary');
+  await page.click('#menu-view');
+  const options = page.getByRole('group', { name: 'View options' });
+  await expect(options).toBeVisible();
+  return options;
+}
+
+/** Opens the Share dialog for the active session, from the Share panel's + button. */
+export async function openShare(page: Page): Promise<void> {
+  const side = page.locator('.side-tab[data-side="sharing"]');
+  if ((await side.getAttribute('aria-expanded')) !== 'true') await side.click();
+  await page.getByRole('button', { name: 'Share with someone' }).click();
 }
 
 /** Disconnects the active tab, from the menu. */

@@ -15,6 +15,8 @@ public sealed class ConnectionDebugTests
     private static bool IsDebug(JsonElement message) =>
         BrowserClient.TypeOf(message) == "event" && message.GetProperty("event").GetProperty("type").GetString() == "debug";
 
+    private static string Message(JsonElement message) => message.GetProperty("event").GetProperty("message").GetString() ?? "";
+
     private static async Task<BrowserClient> SharedWithAsync(Rig rig, Guid id, string upn)
     {
         var owner = await rig.Factory.SignedInClientAsync();
@@ -37,10 +39,11 @@ public sealed class ConnectionDebugTests
 
         await owner.SignOnAsync("pat", Password);
         await owner.WaitForTextAsync("IBM i Main Menu");
+        // The sign-on screen's password field is named, never shown.
+        Assert.Contains(owner.Messages, m => IsDebug(m) && Message(m).EndsWith("a hidden input field, 10 long (not shown)"));
+        Assert.DoesNotContain(owner.Messages, m => IsDebug(m) && Message(m).Contains(Password));
         // The fake main menu carries a WEA order, which the engine skips.
-        var note = await owner.WaitForAsync(IsDebug, "debug");
-        Assert.Equal("Skipped a WEA order (extended attribute): type 0x01 value 0x22",
-            note.GetProperty("event").GetProperty("message").GetString());
+        await owner.WaitForAsync(m => IsDebug(m) && Message(m) == "Skipped a WEA order (extended attribute): type 0x01 value 0x22", "WEA note");
         await sam.WaitForTextAsync("IBM i Main Menu");
         Assert.DoesNotContain(sam.Messages, IsDebug);
     }

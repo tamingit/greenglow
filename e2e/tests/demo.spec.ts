@@ -33,8 +33,6 @@ test.describe('demo', () => {
     await page.click('.bar-menu summary');
     const panel = page.locator('.bar-menu-panel');
     await expect(panel).toBeVisible();
-    await expect(page.locator('#menu-share')).toBeHidden();
-    await expect(page.locator('#menu-sharing')).toBeHidden();
     await expect(page.locator('#menu-admin')).toBeHidden();
   });
 
