@@ -45,7 +45,7 @@ export async function connect(page: Page, label: string): Promise<void> {
   await expectScreen(page, /Sign On|User/);
 }
 
-/** Opens the active tab's Session options from its tab's ⚙; Done or Esc closes it. */
+/** Opens the active tab's Session options from its tab's ⋮; Done or Esc closes it. */
 export async function sessionOptions(page: Page): Promise<Locator> {
   await page.locator('.tab-options').click();
   const dialog = page.getByRole('dialog', { name: 'Session options' });
@@ -53,10 +53,9 @@ export async function sessionOptions(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Opens View options, beside the menu, and returns it. */
+/** Opens View options, from its button on the bar, and returns it. */
 export async function viewOptions(page: Page): Promise<Locator> {
-  await page.click('.bar-menu summary');
-  await page.click('#menu-view');
+  await page.click('#view-menu summary');
   const options = page.getByRole('group', { name: 'View options' });
   await expect(options).toBeVisible();
   return options;
@@ -69,10 +68,10 @@ export async function openShare(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Share with someone' }).click();
 }
 
-/** Disconnects the active tab, from the menu. */
+/** Disconnects the active tab, from its Session options. */
 export async function disconnect(page: Page): Promise<void> {
-  await page.click('.bar-menu summary');
-  await page.click('#menu-disconnect');
+  const dialog = await sessionOptions(page);
+  await dialog.getByRole('button', { name: 'Disconnect' }).click();
 }
 
 /** Types on the terminal as a user would. */

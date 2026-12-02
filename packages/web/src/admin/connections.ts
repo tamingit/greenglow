@@ -24,8 +24,6 @@ interface Connection {
   isTest: boolean;
   enabled: boolean;
   sortOrder: number;
-  /** #rrggbb, or none. */
-  color: string | null;
   /** The theme a new session starts in, or null for the page's default. */
   theme: string | null;
   /** tls://: whether its certificate is checked, by the server's CA or its own. */
@@ -43,8 +41,6 @@ interface Fields {
   maxSessionsPerUser: number;
   isTest: boolean;
   enabled: boolean;
-  /** #rrggbb, or empty for none. */
-  color: string;
   /** A theme's ID, or empty for the page's default. */
   theme: string;
 }
@@ -55,9 +51,6 @@ export interface ThemeChoice {
   name: string;
   hidden: boolean;
 }
-
-/** What the colour picker starts on before a connection has a colour. */
-const NEW_COLOR = '#2f7d4f';
 
 function fields(values: Partial<Connection>, prefix: string, themes: readonly ThemeChoice[]) {
   const label = h('input', {
@@ -91,20 +84,6 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
     id: `${prefix}-enabled`,
     checked: values.enabled ?? true,
   });
-  const hasColor = h('input', {
-    type: 'checkbox',
-    id: `${prefix}-has-color`,
-    checked: Boolean(values.color),
-  });
-  const color = h('input', {
-    type: 'color',
-    class: 'admin-color',
-    id: `${prefix}-color`,
-    value: values.color ?? NEW_COLOR,
-    'aria-label': 'Choose the colour',
-    disabled: !values.color,
-  });
-  hasColor.addEventListener('change', () => (color.disabled = !hasColor.checked));
   const theme = h(
     'select',
     { class: 'admin-input', id: `${prefix}-theme` },
@@ -138,7 +117,8 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
       'div',
       {
         class: 'admin-field',
-        title: 'The theme a new session on it starts in. Users may pick another for a session.',
+        title:
+          'The theme a new session on it starts in, which colours its tab. Users may pick another for a session.',
       },
       h('label', { for: theme.id, class: 'admin-label', text: 'Theme' }),
       theme,
@@ -153,15 +133,6 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
       isTest,
       'Test system',
     ),
-    h(
-      'span',
-      {
-        class: 'admin-check',
-        title: 'Shown with the system on the terminal page. Users may choose their own.',
-      },
-      h('label', { class: 'admin-check' }, hasColor, 'Colour'),
-      color,
-    ),
   );
   return {
     row,
@@ -171,17 +142,9 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
       maxSessionsPerUser: Number(max.value),
       isTest: isTest.checked,
       enabled: enabled.checked,
-      color: hasColor.checked ? color.value : '',
       theme: theme.value,
     }),
   };
-}
-
-/** The connection's colour beside its name. Set as a custom property: the CSP refuses style attributes. */
-function swatch(color: string): HTMLElement {
-  const node = h('span', { class: 'admin-swatch', 'aria-hidden': 'true' });
-  node.style.setProperty('--swatch', color);
-  return node;
 }
 
 export function connectionsPanel(): { element: HTMLElement; load(): Promise<void> } {
@@ -273,7 +236,6 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
       h(
         'h2',
         {},
-        connection.color ? swatch(connection.color) : null,
         connection.label,
         h('span', { class: 'admin-tag', text: connection.name }),
         ...tags,

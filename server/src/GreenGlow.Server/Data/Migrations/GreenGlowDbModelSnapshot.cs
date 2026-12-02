@@ -408,9 +408,6 @@ namespace GreenGlow.Server.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Color")
-                        .HasColumnType("TEXT");
-
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
@@ -754,25 +751,6 @@ namespace GreenGlow.Server.Data.Migrations
                     b.ToTable("SigningKeys");
                 });
 
-            modelBuilder.Entity("GreenGlow.Server.Data.UserConnectionColor", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ConnectionId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Color")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("UserId", "ConnectionId");
-
-                    b.HasIndex("ConnectionId");
-
-                    b.ToTable("UserColors", (string)null);
-                });
-
             modelBuilder.Entity("GreenGlow.Server.Data.ConnectionGrant", b =>
                 {
                     b.HasOne("GreenGlow.Server.Data.HostConnection", "Connection")
@@ -859,17 +837,6 @@ namespace GreenGlow.Server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Share");
-                });
-
-            modelBuilder.Entity("GreenGlow.Server.Data.UserConnectionColor", b =>
-                {
-                    b.HasOne("GreenGlow.Server.Data.HostConnection", "Connection")
-                        .WithMany()
-                        .HasForeignKey("ConnectionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Connection");
                 });
 
             modelBuilder.Entity("GreenGlow.Server.Data.ExtensionEnablement", b =>

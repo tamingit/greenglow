@@ -34,15 +34,15 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - **Live updates.** The server pushes each page its user's session list over `/ws/user` (`UserFeed`, `userfeed.ts`). The page doesn't poll.
 - **Side panels.** They pull out from tabs on the window's right edge, one at a time (`side.css`): Keys (Alt+K), Share (Alt+S, `sharing.ts`), Macros (Alt+M), Printer (Alt+P) and Files (Alt+I, `files.ts`).
 - **Session tabs.** Each session has a tab in the top bar.
-  - It is named after its screen's title, and coloured for its system.
+  - It is named after its screen's title, and coloured by its session's theme (Classic has none).
   - A lock shows the link: green for verified TLS, yellow for TLS without a check, red for plain Telnet.
   - Up to 10 tabs. Alt+1 to Alt+0 switch, Alt+N or + opens a new one, and Alt+J joins a session just shared with the user. Alt+O, or a right-click on a tab, opens its Session options.
   - **Tiles** (`tiles.ts`). The Tile button (Alt+T) shows the tabs side by side, up to 3 wide and 3 tall; the menu's Tile layout picks Auto (by count: 1, 2×1, 2×2 for 3–4, 3×2 for 5–6, 3×3 for 7 or more) or a grid. The active tab's tile holds the one terminal (`#stage` moves into it); the others are pictures painted by their own renderers, and a click makes one active. With more tabs than tiles, the most recently used show.
-  - The top bar holds only the logo, the tabs, who has the keyboard and the menu. The menu's View options pull out beside it: light or dark, tiling and its layout, and full screen. The status is a visually hidden live region (screen readers, the session log); warnings and errors show as a toast under the bar. The active tab carries its Session options (⚙); tiled, each tile's title bar carries its session's lock, ⚙ and × instead of its tab.
+  - The top bar holds only the logo, the tabs, who has the keyboard, View options (an eye: light or dark, tiling and its layout, and full screen) and the user's menu (an avatar: administration, the session log, help, sign out). The status is a visually hidden live region (screen readers, the session log); warnings and errors show as a toast under the bar. The active tab carries its Session options (⋮), which also hold Disconnect; tiled, each tile's title bar carries its session's lock, ⋮ and × instead of its tab.
 - **Data.** SQLite through EF Core holds:
   - settings and users;
-  - connections, with grants, colours and a default theme;
-  - users' own colours and their light or dark (`AppUser.Appearance`);
+  - connections, with grants and a default theme (which colours a new session's tab);
+  - users' light or dark (`AppUser.Appearance`);
   - themes administrators added (`ColorTheme`; the built-in ones are in `Themes/ThemeCatalog.cs`);
   - saved sessions (`SavedSession`; `/api/saved-sessions`);
   - the connection log;

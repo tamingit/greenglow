@@ -88,7 +88,7 @@ export interface TileActions {
   add(): void;
   /** Close a tab, from its tile's ×. */
   close(id: number): void;
-  /** A tab's Session options, from its tile's ⚙. */
+  /** A tab's Session options, from its tile's ⋮. */
   options(id: number): void;
 }
 
@@ -98,7 +98,7 @@ interface Slot {
   head: HTMLElement;
   title: HTMLElement;
   system: HTMLElement;
-  /** The lock, ⚙ and ×, at the title bar's end. */
+  /** The lock, ⋮ and ×, at the title bar's end. */
   tools: HTMLElement;
   body: HTMLElement;
   stage: HTMLElement;

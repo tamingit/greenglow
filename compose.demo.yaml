@@ -33,7 +33,7 @@ services:
       Seed__ConnectionsJson: >-
         {"connections": [
           {"name": "demo", "label": "Demo IBM i", "url": "tcp://fakehost:2323",
-           "isDemo": true, "isTest": true, "maxSessionsPerUser": 2, "color": "#2e7d4f"},
+           "isDemo": true, "isTest": true, "maxSessionsPerUser": 2},
           {"name": "pub400", "label": "PUB400 (your own PUB400 user)", "url": "tls://pub400.com:992",
            "isDemo": true, "maxSessionsPerUser": 1, "enabled": false}
         ]}

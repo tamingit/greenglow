@@ -13,9 +13,6 @@
       "maxSessionsPerUser": 3,
       // Automated sign-on tests may run here. Never true for production.
       "isTest": true,
-      // The system's colour on the page (#rrggbb), so it is easy to tell apart; users may
-      // choose their own. Optional.
-      "color": "#c98a1b",
       // Entra ID groups and people allowed to use it. None: administrators only. A group by its
       // exact display name, a person by UPN: they are looked up in Entra ID when the connection
       // is first added. If two groups share a name, give that one's object ID as "id" instead.

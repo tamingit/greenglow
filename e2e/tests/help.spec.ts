@@ -6,14 +6,14 @@ test.describe('help', () => {
     page,
   }) => {
     await signIn(page, 'help.reader@example.com');
-    await page.click('.bar-menu summary');
+    await page.click('#bar-menu summary');
     const opening = page.context().waitForEvent('page');
     await page.click('#menu-help');
     const help = await opening;
     await help.waitForLoadState();
     await expect(help).toHaveURL(/\/help\.html$/);
     await expect(help.getByRole('heading', { name: 'GreenGlow Connect user guide' })).toBeVisible();
-    await expect(page.locator('.bar-menu-panel')).toBeHidden();
+    await expect(page.locator('#bar-menu .bar-menu-panel')).toBeHidden();
 
     // The contents list follows the sections, and every picture loads.
     const contents = help.getByRole('navigation', { name: 'Contents' });

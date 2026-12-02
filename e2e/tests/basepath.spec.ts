@@ -41,7 +41,7 @@ test('the whole app works under a base path', async ({ page }) => {
   await signOnFake(page);
 
   // Administration, from the menu, and back.
-  await page.click('.bar-menu summary');
+  await page.click('#bar-menu summary');
   await page.click('#menu-admin');
   await page.waitForURL(`${BASE}/admin.html`);
   await page.getByRole('tab', { name: 'Branding' }).click();
@@ -60,7 +60,7 @@ test('the whole app works under a base path', async ({ page }) => {
 
   // Signing out lands under the base path too.
   await page.goto(`${BASE}/`);
-  await page.click('.bar-menu summary');
+  await page.click('#bar-menu summary');
   await page.click('#menu-signout');
   await page.waitForURL(`${BASE}/auth/dev**`);
 

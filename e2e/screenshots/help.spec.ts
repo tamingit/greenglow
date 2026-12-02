@@ -95,13 +95,13 @@ async function systems(page: Page): Promise<void> {
 }
 
 async function menu(page: Page): Promise<Locator> {
-  await page.click('.bar-menu summary');
-  return page.locator('.bar-menu-panel');
+  await page.click('#bar-menu summary');
+  return page.locator('#bar-menu .bar-menu-panel');
 }
 
 async function closeMenu(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
-  await expect(page.locator('.bar-menu-panel')).toBeHidden();
+  await expect(page.locator('#bar-menu .bar-menu-panel')).toBeHidden();
 }
 
 async function chooseSystem(page: Page, label: string): Promise<void> {

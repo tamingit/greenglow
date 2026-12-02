@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, connect, endSessions, expectScreen, signIn, signOnFake } from './helpers.ts';
 
 async function openAdmin(page: Page, tab: string): Promise<void> {
-  await page.click('.bar-menu summary');
+  await page.click('#bar-menu summary');
   await page.click('#menu-admin');
   await expect(page).toHaveURL(/\/admin\.html/);
   await page.getByRole('tab', { name: tab }).click();
@@ -11,7 +11,7 @@ async function openAdmin(page: Page, tab: string): Promise<void> {
 test.describe('administration', () => {
   test('only administrators see the page', async ({ page }) => {
     await signIn(page, 'not-an-admin@example.com');
-    await page.click('.bar-menu summary');
+    await page.click('#bar-menu summary');
     await expect(page.locator('#menu-admin')).toBeHidden();
     await page.goto('/admin.html');
     await expect(page).toHaveURL(/\/$/);

@@ -22,7 +22,6 @@ public static class ConnectionEndpoints
         bool? IsTest,
         bool? Enabled,
         int? SortOrder,
-        string? Color = null,
         bool? UsePortMapper = null,
         string? Theme = null);
 
@@ -86,7 +85,6 @@ public static class ConnectionEndpoints
             await using var db = await dbs.CreateDbContextAsync();
             var connection = await db.Connections.Include(c => c.Grants).FirstOrDefaultAsync(c => c.Id == id);
             if (connection is null) return Results.NotFound();
-            db.UserColors.RemoveRange(await db.UserColors.Where(c => c.ConnectionId == id).ToListAsync());
             db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => l.ConnectionId == id).ToListAsync());
             db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => s.ConnectionId == id).ToListAsync());
             db.ExtensionEnablements.RemoveRange(await db.ExtensionEnablements.Include(e => e.Grants)
@@ -196,13 +194,6 @@ public static class ConnectionEndpoints
         if (request.Enabled is { } enabled) connection.Enabled = enabled;
         if (request.SortOrder is { } order) connection.SortOrder = order;
         if (request.UsePortMapper is { } mapper) connection.UsePortMapper = mapper;
-        if (request.Color is { } color)
-        {
-            // An empty colour takes it away.
-            if (color.Trim() is { Length: > 0 } given && SystemColor.Parse(given) is null)
-                return Problem("color", "The colour must be #rrggbb.");
-            connection.Color = SystemColor.Parse(color);
-        }
         // An empty theme goes back to the page's default; ThemeProblemAsync checked any other.
         if (request.Theme is { } theme) connection.Theme = theme.Length == 0 ? null : theme;
         return null;
@@ -233,7 +224,6 @@ public static class ConnectionEndpoints
         enabled = c.Enabled,
         sortOrder = c.SortOrder,
         usePortMapper = c.UsePortMapper,
-        color = c.Color,
         theme = c.Theme,
         // tls://: whether its certificate is checked, and the CA trusted for it alone, if any.
         verified = c.Secure && (serverCa || c.TrustedCaPem is not null),

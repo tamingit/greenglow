@@ -292,8 +292,7 @@ main {
   background: var(--bar-control-hover);
 }
 
-.bar-menu-panel,
-.bar-menu-popout {
+.bar-menu-panel {
   position: absolute;
   top: calc(100% + 0.375rem);
   right: 0;
@@ -316,8 +315,7 @@ main {
 }
 
 /* Scroll the menu, never squeeze its rows. */
-.bar-menu-panel > *,
-.bar-menu-popout > * {
+.bar-menu-panel > * {
   flex-shrink: 0;
 }
 
@@ -630,26 +628,12 @@ a.bar-menu-item {
   font-size: 0.75rem;
 }
 
-/* View options: a panel that pulls out to the left of the menu, or over it in a narrow window. */
-.bar-menu-sub {
-  display: contents;
-}
-
-.bar-menu-popout {
-  right: calc(18rem + 0.5rem);
+/* View options: their own menu on the bar, beside the account menu. */
+.bar-menu-view {
   width: 16rem;
 }
 
-.bar-menu-popout[hidden] {
-  display: none;
-}
-
-#menu-view[aria-expanded='true'] {
-  background: var(--bar-control-hover);
-}
-
-@media (max-width: 36rem) {
-  .bar-menu-popout {
-    right: 0;
-  }
+/* The account menu: a small round avatar. */
+.app-bar .bar-avatar {
+  border-radius: 50%;
 }

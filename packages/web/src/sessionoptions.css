@@ -159,3 +159,8 @@
   margin: 0 0 0.75rem;
   color: var(--page-muted);
 }
+
+/* Disconnect at the start of the last row, away from Done. */
+.so-end > .so-danger {
+  margin-right: auto;
+}

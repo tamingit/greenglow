@@ -121,7 +121,6 @@ public sealed class UserStore(IDbContextFactory<GreenGlowDb> dbs, TimeProvider c
     private static async Task RemoveAsync(GreenGlowDb db, List<AppUser> users)
     {
         var ids = users.Select(u => u.Id).ToList();
-        db.UserColors.RemoveRange(await db.UserColors.Where(c => ids.Contains(c.UserId)).ToListAsync());
         db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => ids.Contains(l.UserId)).ToListAsync());
         db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => ids.Contains(s.UserId)).ToListAsync());
         db.MacroKeys.RemoveRange(await db.MacroKeys.Where(k => ids.Contains(k.UserId)).ToListAsync());

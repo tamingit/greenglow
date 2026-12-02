@@ -30,8 +30,8 @@ test.describe('demo', () => {
     await expect(page.locator('.side-tab[data-side="sharing"]')).toBeHidden();
     await expectScreen(page, /IBM i Main Menu/);
 
-    await page.click('.bar-menu summary');
-    const panel = page.locator('.bar-menu-panel');
+    await page.click('#bar-menu summary');
+    const panel = page.locator('#bar-menu .bar-menu-panel');
     await expect(panel).toBeVisible();
     await expect(page.locator('#menu-admin')).toBeHidden();
   });
@@ -40,7 +40,7 @@ test.describe('demo', () => {
     await page.goto('/demo.html');
     await page.getByRole('button', { name: 'Start the demo' }).click();
     await expect(page.locator('#user-name')).toHaveText(/^Guest /);
-    await page.click('.bar-menu summary');
+    await page.click('#bar-menu summary');
     await page.locator('#menu-signout').click();
     await expect(page).toHaveURL(/\/demo\.html$/);
     // Signed out: the terminal sends them back to start again.

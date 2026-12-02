@@ -320,47 +320,20 @@ api.MapGet("/targets", async (HttpContext context, Access access, HostConnector 
         foreach (var t in allowed)
             if ((await extensions.ActiveAsync(user, t.Name)).Any(e => e.Manifest!.Ifs is not null || e.Manifest.Queries.Count > 0))
                 signOnFirst.Add(t.Name);
-    await using var db = await dbs.CreateDbContextAsync();
-    var mine = await db.UserColors.AsNoTracking().Where(c => c.UserId == user.Id)
-        .Select(c => new { c.Connection!.Name, c.Color }).ToDictionaryAsync(c => c.Name, c => c.Color);
     return Results.Json(new
     {
         // verified: for tls://, whether the IBM i's certificate is checked against a CA.
-        // color: the administrator's colour for the system; myColor: the user's own, which wins.
         targets = allowed.Select(t => new
         {
             t.Name,
             t.Label,
             t.Secure,
             verified = connector.VerifiesFor(t),
-            t.Color,
-            myColor = mine.GetValueOrDefault(t.Name),
             // The theme a new session starts in, or null for the page's default.
             t.Theme,
             signOnFirst = signOnFirst.Contains(t.Name),
         }),
     });
-});
-// The user's own colour for a system they may use; null goes back to the system's colour.
-api.MapPut("/targets/{name}/color", async (string name, ColorRequest request, HttpContext context, Access access,
-    IDbContextFactory<GreenGlowDb> dbs) =>
-{
-    var user = CurrentUser.From(context.User)!;
-    if (await access.FindAsync(user, name) is null) return Results.NotFound();
-    var color = SystemColor.Parse(request.Color);
-    if (request.Color is not null && color is null)
-        return Results.BadRequest(new { error = "color", message = "The colour must be #rrggbb." });
-    await using var db = await dbs.CreateDbContextAsync();
-    var connectionId = await db.Connections.Where(c => c.Name == name).Select(c => c.Id).FirstAsync();
-    var row = await db.UserColors.FindAsync(user.Id, connectionId);
-    if (color is null)
-    {
-        if (row is not null) db.UserColors.Remove(row);
-    }
-    else if (row is null) db.UserColors.Add(new UserConnectionColor { UserId = user.Id, ConnectionId = connectionId, Color = color });
-    else row.Color = color;
-    await db.SaveChangesAsync();
-    return Results.NoContent();
 });
 app.MapSessionEndpoints(api);
 app.Map("/ws/user", UserFeed.AttachAsync).RequireAuthorization();
@@ -392,9 +365,6 @@ return 0;
 
 /// <summary>Exposed for WebApplicationFactory in tests.</summary>
 public partial class Program;
-
-/// <summary>PUT /api/targets/{name}/color: #rrggbb, or null for the system's colour.</summary>
-public sealed record ColorRequest(string? Color);
 
 /// <summary>PUT /api/me/appearance: light, dark, or null to follow the system.</summary>
 public sealed record AppearanceRequest(string? Appearance);

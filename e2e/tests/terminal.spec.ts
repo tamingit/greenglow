@@ -295,8 +295,8 @@ test.describe('terminal', () => {
     await page.setViewportSize({ width: 1280, height: 480 });
     await signIn(page, 'terminal.short@example.com');
     await connect(page, 'Fake IBM i');
-    await page.click('.bar-menu summary');
-    const panel = page.locator('.bar-menu-panel');
+    await page.click('#bar-menu summary');
+    const panel = page.locator('#bar-menu .bar-menu-panel');
     await expect(panel).toBeVisible();
     const box = (await panel.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(480);

@@ -40,6 +40,8 @@ export interface SessionOptionsHost {
   customize(): void;
   /** The tab's saved session was saved, changed or removed (undefined). */
   savedChanged(saved: SavedSession | undefined): void;
+  /** Ends the tab's session; absent when it has none. */
+  disconnect?: () => void;
   closed(): void;
 }
 
@@ -309,6 +311,16 @@ export function openSessionOptions(host: SessionOptionsHost): void {
   );
 
   const done = button('Done', () => dialog.close(), 'theme-btn theme-btn-primary');
+  const disconnect = host.disconnect
+    ? button(
+        'Disconnect',
+        () => {
+          dialog.close();
+          host.disconnect?.();
+        },
+        'theme-btn so-danger',
+      )
+    : null;
   const dialog = h(
     'dialog',
     { class: 'theme-dialog so-dialog', 'aria-labelledby': 'so-title' },
@@ -321,7 +333,7 @@ export function openSessionOptions(host: SessionOptionsHost): void {
     size,
     saving,
     status,
-    h('div', { class: 'theme-row' }, done),
+    h('div', { class: 'theme-row so-end' }, disconnect, done),
   );
   dialog.addEventListener('close', () => {
     open = undefined;

@@ -20,7 +20,7 @@ public sealed class SyncModel
     private static readonly Type[] Synced =
     [
         typeof(Setting), typeof(AppUser), typeof(SigningKey), typeof(HostConnection), typeof(ConnectionGrant),
-        typeof(UserConnectionColor), typeof(SessionShare), typeof(ShareRecipient), typeof(Macro), typeof(MacroShare),
+        typeof(SessionShare), typeof(ShareRecipient), typeof(Macro), typeof(MacroShare),
         typeof(MacroKey), typeof(IbmLogin), typeof(ColorTheme), typeof(SavedSession), typeof(ExtensionPackage), typeof(ExtensionEnablement),
         typeof(ExtensionGrant),
     ];

@@ -2,8 +2,8 @@
 // it shows and coloured for its system, with a lock for how its connection is protected (green
 // verified TLS, yellow TLS without a check, red plain Telnet), a close button each and a + for
 // a new one. Alt+1 to Alt+0 go to the first ten tabs, and Alt+N opens a new one (main.ts); a
-// right-click on a tab opens its Session options, as Alt+O and the active tab's ⚙ do. Tiled, each
-// tile's title bar has its session's lock, ⚙ and × instead (tiles.ts). It is
+// right-click on a tab opens its Session options, as Alt+O and the active tab's ⋮ do. Tiled, each
+// tile's title bar has its session's lock, ⋮ and × instead (tiles.ts). It is
 // page chrome: the arrow keys move between tabs here and never reach the terminal.
 
 /** At most this many tabs: Alt+1 to Alt+9 and Alt+0 reach every one. */
@@ -166,7 +166,7 @@ function icon(d: string): SVGSVGElement {
   return svg;
 }
 
-/** A ⚙ button that opens a session's Session options. */
+/** A ⋮ button that opens a session's Session options. */
 export function optionsButton(open: () => void, className: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
@@ -176,7 +176,7 @@ export function optionsButton(open: () => void, className: string): HTMLButtonEl
   button.title = 'Session options (Alt+O)';
   button.append(
     icon(
-      'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75M3.4 3.4l1.25 1.25M11.35 11.35l1.25 1.25M3.4 12.6l1.25-1.25M11.35 4.65l1.25-1.25',
+      'M8 2.6a.75.75 0 1 0 0 1.5.75.75 0 1 0 0-1.5ZM8 7.25a.75.75 0 1 0 0 1.5.75.75 0 1 0 0-1.5ZM8 11.9a.75.75 0 1 0 0 1.5.75.75 0 1 0 0-1.5Z',
     ),
   );
   button.addEventListener('click', open);

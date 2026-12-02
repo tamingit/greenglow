@@ -47,7 +47,7 @@ public sealed class SeedConnection
     /// <summary>Ask the IBM i's port mapper (449) where its host servers listen, instead of IBM's default ports.</summary>
     public bool UsePortMapper { get; set; }
 
-    /// <summary>The system's colour on the page, #rrggbb; none if missing.</summary>
+    /// <summary>Ignored: systems had colours before themes colour each session. Accepted so older seeds still start.</summary>
     public string? Color { get; set; }
 
     /// <summary>
@@ -141,9 +141,6 @@ public static class ConnectionSeed
             var target = TargetParser.ParseUrl(name, seed.Label?.Trim() is { Length: > 0 } label ? label : name, seed.Url.Trim());
             if (seed.MaxSessionsPerUser is < 1 or > MaxSessionsLimit)
                 throw new ConfigException($"{where}: \"{name}\" maxSessionsPerUser must be from 1 to {MaxSessionsLimit}");
-            var color = SystemColor.Parse(seed.Color);
-            if (seed.Color is not null && color is null)
-                throw new ConfigException($"{where}: \"{name}\" color must be #rrggbb");
             var connection = new HostConnection
             {
                 Name = name,
@@ -156,7 +153,6 @@ public static class ConnectionSeed
                 IsDemo = seed.IsDemo,
                 Enabled = seed.Enabled,
                 UsePortMapper = seed.UsePortMapper,
-                Color = color,
             };
             foreach (var access in seed.Access)
             {
@@ -242,7 +238,6 @@ public static class ConnectionSeed
         var removed = new List<string>();
         foreach (var connection in stored.Where(c => seed.All(s => s.Name != c.Name)))
         {
-            db.UserColors.RemoveRange(await db.UserColors.Where(c => c.ConnectionId == connection.Id).ToListAsync());
             db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => l.ConnectionId == connection.Id).ToListAsync());
             db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => s.ConnectionId == connection.Id).ToListAsync());
             db.ExtensionEnablements.RemoveRange(await db.ExtensionEnablements.Include(e => e.Grants)
@@ -271,7 +266,7 @@ public static class ConnectionSeed
             var moved = connection.Host != wanted.Host || connection.Port != wanted.Port || connection.Secure != wanted.Secure;
             var changed = moved || connection.Label != wanted.Label || connection.MaxSessionsPerUser != wanted.MaxSessionsPerUser
                           || connection.IsTest != wanted.IsTest || !connection.IsDemo || connection.Enabled != wanted.Enabled
-                          || connection.Color != wanted.Color || connection.SortOrder != order || connection.Grants.Count > 0;
+                          || connection.SortOrder != order || connection.Grants.Count > 0;
             if (!changed) continue;
             connection.Label = wanted.Label;
             connection.Host = wanted.Host;
@@ -281,7 +276,6 @@ public static class ConnectionSeed
             connection.IsTest = wanted.IsTest;
             connection.IsDemo = true;
             connection.Enabled = wanted.Enabled;
-            connection.Color = wanted.Color;
             connection.SortOrder = order;
             connection.Grants.Clear();
             if (moved) (connection.TrustedCaPem, connection.TrustedName, connection.TrustedBy, connection.TrustedAt) = (null, null, null, null);

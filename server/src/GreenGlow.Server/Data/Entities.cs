@@ -100,9 +100,6 @@ public sealed class HostConnection
     /// </summary>
     public bool UsePortMapper { get; set; }
 
-    /// <summary>The system's colour (#rrggbb) on the page, or none; users may choose their own.</summary>
-    public string? Color { get; set; }
-
     /// <summary>
     /// The theme a new session on it starts in (a built-in's name such as "green", or a
     /// ColorTheme's ID), or null for the page's default. A user may pick another per session.
@@ -159,17 +156,6 @@ public sealed class IbmLogin
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
-}
-
-/// <summary>A user's own colour for a connection, in place of the one an administrator set.</summary>
-public sealed class UserConnectionColor
-{
-    public required string UserId { get; set; }
-    public Guid ConnectionId { get; set; }
-    public HostConnection? Connection { get; set; }
-
-    /// <summary>#rrggbb.</summary>
-    public required string Color { get; set; }
 }
 
 /// <summary>

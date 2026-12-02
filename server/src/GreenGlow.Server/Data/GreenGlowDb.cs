@@ -26,7 +26,6 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
     public DbSet<ConnectionLog> Logs => Set<ConnectionLog>();
     public DbSet<SessionShare> Shares => Set<SessionShare>();
     public DbSet<ShareRecipient> ShareRecipients => Set<ShareRecipient>();
-    public DbSet<UserConnectionColor> UserColors => Set<UserConnectionColor>();
     public DbSet<IbmLogin> IbmLogins => Set<IbmLogin>();
     public DbSet<Macro> Macros => Set<Macro>();
     public DbSet<MacroShare> MacroShares => Set<MacroShare>();
@@ -61,13 +60,6 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
             connection.Ignore(c => c.Url);
             connection.HasMany(c => c.Grants).WithOne(g => g.Connection!).HasForeignKey(g => g.ConnectionId)
                 .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        model.Entity<UserConnectionColor>(color =>
-        {
-            color.ToTable("UserColors");
-            color.HasKey(c => new { c.UserId, c.ConnectionId });
-            color.HasOne(c => c.Connection).WithMany().HasForeignKey(c => c.ConnectionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<IbmLogin>(login =>

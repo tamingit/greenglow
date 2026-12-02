@@ -82,10 +82,6 @@ interface TargetInfo {
   secure: boolean;
   /** For tls://: whether the server checks the IBM i's certificate against a CA. */
   verified?: boolean;
-  /** The colour an administrator gave the system (#rrggbb). */
-  color?: string | null;
-  /** The user's own colour for it, which wins. */
-  myColor?: string | null;
   /** The theme a new session on it starts in, or null for the page's default. */
   theme?: string | null;
   /** An extension enabled here needs the IBM i: sign on before the session, and sign it on with that. */
@@ -102,8 +98,7 @@ const menuFullscreen = element<HTMLButtonElement>('#menu-fullscreen');
 const statusChip = element<HTMLElement>('#status');
 const statusText = element<HTMLElement>('#status-text');
 const toast = element<HTMLElement>('#toast');
-const menuView = element<HTMLButtonElement>('#menu-view');
-const viewOptions = element<HTMLElement>('#view-options');
+const viewMenu = element<HTMLDetailsElement>('#view-menu');
 const inUse = element<HTMLElement>('#in-use');
 const inUseMessage = element<HTMLElement>('#in-use-message');
 const retryButton = element<HTMLButtonElement>('#retry');
@@ -118,14 +113,15 @@ const menuLogLabel = element<HTMLElement>('#menu-log-label');
 const control = element<HTMLElement>('#control');
 const controlText = element<HTMLElement>('#control-text');
 const takeControl = element<HTMLButtonElement>('#take-control');
-const menuDisconnect = element<HTMLButtonElement>('#menu-disconnect');
 const userName = element<HTMLElement>('#user-name');
 const userUpn = element<HTMLElement>('#user-upn');
 const appBar = element<HTMLElement>('.app-bar');
-const colorSection = element<HTMLElement>('#color-section');
-const colorLabel = element<HTMLElement>('#color-label');
-const myColor = element<HTMLInputElement>('#my-color');
-const colorReset = element<HTMLButtonElement>('#color-reset');
+
+/** Closes the account menu and View options. */
+function closeMenus(): void {
+  menu.open = false;
+  viewMenu.open = false;
+}
 
 /** localStorage, or nothing if the browser blocks it. */
 function storage(): Storage | undefined {
@@ -416,6 +412,9 @@ function setView(tab: Tab, view: SessionView): void {
   if (tab.session?.id) keepView(storage(), tab.session.id, view);
   if (tab === active) applyView();
   else showTiles();
+  // A tab is coloured by its theme.
+  showTabs();
+  showSecurity();
 }
 
 /** Before a tab's session opens, its theme follows the system chosen, unless the user picked one. */
@@ -481,46 +480,21 @@ function securityOf(target: TargetInfo): Omit<OfflineChoice, 'name' | 'label'> {
   return { security: 'tls', securityText: 'TLS', securityTitle: 'Telnet over verified TLS' };
 }
 
-/** The system's colour on the page: the user's own, else the administrator's. */
-function colorOf(target: TargetInfo | undefined): string | undefined {
-  return target?.myColor ?? target?.color ?? undefined;
+/** A tab's colour: its theme's base colour (none for Classic). */
+function colorOf(tab: Tab): string | undefined {
+  return themeById(tab.view.theme)?.color ?? undefined;
 }
 
-/** The active tab's system's colour: the band under the bar and the menu's colour. */
+/** A system's colour before a session: the theme a new session on it starts in. */
+function systemColorOf(target: string): string | undefined {
+  return themeById(themeFor(target))?.color ?? undefined;
+}
+
+/** The band under the bar: the active tab's theme's colour. */
 function showSecurity(): void {
-  showColor(targets.get(active.target));
-}
-
-/** The band under the bar, and the menu's colour for the system. */
-function showColor(target: TargetInfo | undefined): void {
-  const color = colorOf(target);
+  const color = colorOf(active);
   appBar.toggleAttribute('data-colored', color !== undefined);
   if (color) appBar.style.setProperty('--system-color', color);
-  colorSection.hidden = target === undefined;
-  if (!target) return;
-  colorLabel.textContent = `Colour for ${labelOf(target.name)}`;
-  // A colour input can't be empty: with no colour yet, it starts on the bar's green.
-  myColor.value = color ?? '#2f7d4f';
-  colorReset.hidden = !target.myColor;
-}
-
-/** Keeps the user's own colour for the active tab's system on the server; null for the system's. */
-async function saveColor(color: string | null): Promise<void> {
-  const target = targets.get(active.target);
-  if (!target) return;
-  const response = await fetch(`api/targets/${encodeURIComponent(target.name)}/color`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ color }),
-  });
-  if (!response.ok) {
-    setStatus(`Could not save the colour (${response.status}).`, 'warn');
-    return;
-  }
-  target.myColor = color;
-  showSecurity();
-  showTabs();
-  showOffline();
 }
 
 /** The most lines a tab's log keeps. */
@@ -576,7 +550,6 @@ function setConnected(tab: Tab, open: boolean): void {
 
 /** The bar and the notices for the active tab. */
 function paintBar(): void {
-  menuDisconnect.hidden = !active.connected;
   showSecurity();
   paintStatus();
   paintControl();
@@ -590,7 +563,7 @@ function tabView(tab: Tab): TabView {
     id: tab.id,
     title: tab.title || (tab.session ? system : 'New session'),
     system: system || 'No system chosen',
-    color: colorOf(targets.get(tab.target)),
+    color: colorOf(tab),
     connected: tab.connected,
     security: (() => {
       const target = targets.get(tab.target);
@@ -682,7 +655,7 @@ function showOffline(): void {
       name: target.name,
       label: labelOf(target.name),
       ...securityOf(target),
-      color: colorOf(target),
+      color: systemColorOf(target.name),
     })),
     chosen: active.target,
     saved: savedSessions
@@ -1001,6 +974,8 @@ async function loadThemes(): Promise<void> {
     if (!themeById(tab.view.theme))
       tab.view = { ...tab.view, theme: themeFor(tab.target), themeChosen: false };
   applyView();
+  showTabs();
+  showSecurity();
 }
 
 /** The user's saved sessions, offered on the card. */
@@ -1979,10 +1954,6 @@ takeControl.addEventListener('click', () => {
   if (active.session instanceof RemoteSession) active.session.takeControl();
   focusScreen();
 });
-menuDisconnect.addEventListener('click', () => {
-  menu.open = false;
-  disconnect();
-});
 terminal.addEventListener('keydown', (event) => {
   if (copying && event.key === 'Escape') {
     event.preventDefault();
@@ -2324,9 +2295,6 @@ function minutes(n: number): string {
   return n === 1 ? '1 minute' : `${n} minutes`;
 }
 
-myColor.addEventListener('change', () => void saveColor(myColor.value));
-colorReset.addEventListener('click', () => void saveColor(null));
-
 // Light or dark for the whole app, in the menu (and in Session options).
 const APPEARANCES: { id: AppearanceChoice; name: string; title: string }[] = [
   { id: 'light', name: 'Light', title: 'Light, whatever the system says' },
@@ -2362,7 +2330,7 @@ showAppearance();
 
 /** Customize colours: the user's own colours on the active session's theme, in this light or dark. */
 function customizeColours(): void {
-  menu.open = false;
+  closeMenus();
   const tab = active;
   const shown = shownOf(tab);
   const theme = themeById(tab.view.theme);
@@ -2390,7 +2358,7 @@ function customizeColours(): void {
 
 /** Session options for a tab (Alt+O, the menu, or a right-click on its tab). */
 function sessionOptions(tab = active): void {
-  menu.open = false;
+  closeMenus();
   if (tab !== active) activate(tab, false);
   openSessionOptions({
     title: tabView(tab).title,
@@ -2408,12 +2376,13 @@ function sessionOptions(tab = active): void {
       tab.saved = saved;
       void refreshSaved();
     },
+    disconnect: tab.connected ? () => disconnect(tab) : undefined,
     closed: focusScreen,
   });
 }
 
 async function fullScreen(): Promise<void> {
-  menu.open = false;
+  closeMenus();
   // Tiled, every tile goes full screen; else the terminal alone.
   await (tiles.on ? workspace : terminal).requestFullscreen();
   // In full screen, Chromium can hand keys such as Ctrl+W and F11 to the page.
@@ -2430,7 +2399,7 @@ const TILE_LAYOUT_KEY = 'greenglow.tile-layout';
 
 /** Tiles on or off: the Tile button, Alt+T and the menu. */
 function setTiled(on: boolean, save = true): void {
-  menu.open = false;
+  closeMenus();
   // Moving the terminal between tiles would leave full screen; leave it cleanly first.
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   tiles.on = on;
@@ -2499,7 +2468,7 @@ try {
   // Storage blocked: start closed.
 }
 menuLog.addEventListener('click', () => {
-  menu.open = false;
+  closeMenus();
   showLog(menuLog.getAttribute('aria-expanded') !== 'true');
 });
 logClose.addEventListener('click', () => {
@@ -2509,38 +2478,24 @@ logClose.addEventListener('click', () => {
 menuFullscreen.addEventListener('click', () => void fullScreen());
 // Help opens in a new tab; this one goes back to the screen.
 element<HTMLAnchorElement>('#menu-help').addEventListener('click', () => {
-  menu.open = false;
+  closeMenus();
 });
-// The menu closes on Esc or a click outside it, like a native dropdown.
-document.addEventListener('click', (event) => {
-  if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
-});
-menu.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || !menu.open) return;
-  // Esc in View options closes just that, back to its item.
-  if (menuView.getAttribute('aria-expanded') === 'true') {
-    event.preventDefault();
-    showViewOptions(false);
-    menuView.focus();
-    return;
-  }
-  menu.open = false;
-  menu.querySelector('summary')?.focus();
-});
-
-/** View options: light or dark, tiles and full screen, pulled out beside the menu. */
-function showViewOptions(open: boolean): void {
-  viewOptions.hidden = !open;
-  menuView.setAttribute('aria-expanded', String(open));
+// The menus close on Esc or a click outside them, like a native dropdown; one is open at a time.
+for (const each of [menu, viewMenu]) {
+  document.addEventListener('click', (event) => {
+    if (each.open && !each.contains(event.target as Node)) each.open = false;
+  });
+  each.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !each.open) return;
+    each.open = false;
+    each.querySelector('summary')?.focus();
+  });
+  each.addEventListener('toggle', () => {
+    if (!each.open) return;
+    for (const other of [menu, viewMenu]) if (other !== each) other.open = false;
+    if (each === viewMenu) viewMenu.querySelector<HTMLElement>('input:checked, button')?.focus();
+  });
 }
-menuView.addEventListener('click', () => {
-  const open = menuView.getAttribute('aria-expanded') !== 'true';
-  showViewOptions(open);
-  if (open) viewOptions.querySelector<HTMLElement>('input:checked, button')?.focus();
-});
-menu.addEventListener('toggle', () => {
-  if (!menu.open) showViewOptions(false);
-});
 window.addEventListener('beforeunload', (event) => {
   // The server keeps sessions for idleMinutes; with none, leaving ends them.
   if (idleMinutes === 0 && tabs.some((tab) => tab.live && tab.session?.open))
