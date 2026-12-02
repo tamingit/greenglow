@@ -1,0 +1,24 @@
+{
+  "id": "sample",
+  "name": "Sample extension",
+  "version": "1.0.0",
+  "description": "Placeholder behaviour for the server's tests.",
+  "assembly": "GreenGlow.SampleExtension.dll",
+  "type": "GreenGlow.SampleExtension.SampleExtension",
+  "screens": {
+    "pc-program": {
+      "description": "The fake IBM i's STRPCCMD screen",
+      "match": [{ "text": "PC program not active (placeholder)" }]
+    }
+  },
+  "triggers": [{ "screen": "pc-program", "description": "Logs that it saw the screen and presses Enter" }],
+  "changes": [{ "screen": "pc-program", "keys": ["Enter"], "reason": "Releases the screen" }],
+  "ifs": { "read": ["/placeholder"], "write": ["/placeholder/out"] },
+  "queries": {
+    "items": {
+      "sql": "SELECT ITEM, QTY FROM PLACEHLD.ITEMS WHERE ITEM = ?",
+      "tables": ["PLACEHLD.ITEMS"],
+      "description": "One placeholder item"
+    }
+  }
+}

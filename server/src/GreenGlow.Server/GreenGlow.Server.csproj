@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GreenGlow.Engine\GreenGlow.Engine.csproj" />
+    <ProjectReference Include="..\GreenGlow.Extensions\GreenGlow.Extensions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

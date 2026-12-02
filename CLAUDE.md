@@ -165,7 +165,8 @@ Layout:
 server/src/GreenGlow.Engine/    C# engine: Telnet.cs, Negotiation.cs, Record.cs, DataStream.cs, Screen.cs, Keyboard.cs,
                                 Reply.cs, Saved.cs, Negative.cs, Query.cs, PcCommand.cs, Recording.cs, Scrub.cs, Connection.cs
 server/src/GreenGlow.Server/    the server (folders above); appsettings.json, Properties/launchSettings.json (dev profile)
-server/tests/                   GreenGlow.Engine.Tests, GreenGlow.Server.Tests, GreenGlow.FakeHost (scripted fake IBM i),
+server/src/GreenGlow.Extensions/ the extension SDK: the manifest, its checks, and the interfaces an extension implements and is given
+server/tests/                   GreenGlow.Engine.Tests, GreenGlow.Server.Tests, GreenGlow.FakeHost (scripted fake IBM i), GreenGlow.SampleExtension,
                                 GreenGlow.FakeHost.Tests
 server/tools/GreenGlow.Tools/   capture, replay, snapshots
 server/GreenGlow.slnx           the solution for all of the above
@@ -218,6 +219,7 @@ Settings use ASP.NET Core names (`Section__Key`) from the environment, and in De
 | `Relay__CaFile`, `Relay__CaPem` | The CA for `tls://` connections, as a file or as PEM text. The text wins |
 | `Sessions__MaxFrontends` (2), `Sessions__IdleMinutes` (5), `Sessions__MaxConnections` (50) | Defaults for the limits. A value an administrator saves wins |
 | `Files__IdleMinutes` (15), `Files__UploadCcsid` (1208), `Files__MaxUploadMegabytes` (2048), `Files__PageSize` (2000) | The Files panel: how long an unused file server sign-on lasts, the CCSID a new file is tagged with (its bytes are never converted), the largest file one upload may send, and how many entries of a folder show at a time (the last row fetches the next page; e2e uses 100) |
+| `Extensions__Directory` | Where the extensions built into the image are: one folder each, with `manifest.json` and its assembly (`Extensions/ExtensionCatalog.cs`). Each is checked (`ManifestCheck`), fingerprinted and loaded at start; none runs until an administrator enables it for a connection. The SDK an extension builds against is `server/src/GreenGlow.Extensions` |
 | `DEBUG_CONNECTION` (false) | Each session's owner sees in their browser's session log what the engine skipped or couldn't handle in a host record, with the host's bytes in hex and as text (`Diagnostics.cs`): unrecognised STRPCCMD-like screens (`PCO`), unhandled orders and structured fields, WEA orders, refused Telnet options; and each screen's hidden (nondisplay) text outside its input fields, read as the host wrote it, before typed-ahead keys go in. Hidden input fields are named, never shown, so a typed password never appears. Never Restore Screen records, never what the client sends, never to people it's shared with, never to the server log. For working out a screen that misbehaves on a system you can't capture |
 | `Printer__IdleMinutes` (15) | How long, in minutes, an unused printer output sign-on lasts. `Printer__Port` and `Printer__SecurePort` point at the fake IBM i in tests, and are ignored in Production |
 | `Dev__Groups` | Stand-in directory groups (members may be `*`). Not honoured in Production |

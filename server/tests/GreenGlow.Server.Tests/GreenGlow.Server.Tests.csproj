@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/GreenGlow.Server/GreenGlow.Server.csproj" />
     <ProjectReference Include="../GreenGlow.FakeHost/GreenGlow.FakeHost.csproj" />
+    <ProjectReference Include="../GreenGlow.SampleExtension/GreenGlow.SampleExtension.csproj" />
   </ItemGroup>
 
   <ItemGroup>
