@@ -8,6 +8,7 @@ import { h, notify } from './dom.ts';
 import { adminsPanel } from './admins.ts';
 import { brandingPanel } from './branding.ts';
 import { themesPanel } from './themes.ts';
+import { extensionsPanel } from './extensions.ts';
 import { connectionsPanel, settingsPanel } from './connections.ts';
 import { logPanel } from './log.ts';
 import { nodesPanel } from './nodes.ts';
@@ -48,6 +49,7 @@ async function start(): Promise<void> {
     ['admins', 'Administrators', adminsPanel(me)],
     ['settings', 'Settings', settingsPanel()],
     ['themes', 'Themes', themesPanel()],
+    ['extensions', 'Extensions', extensionsPanel()],
     ['branding', 'Branding', brandingPanel()],
   ];
   const buttons = all.map(([id, label, panel]) => {

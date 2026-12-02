@@ -306,6 +306,67 @@ namespace GreenGlow.Server.Data.Migrations
                     b.ToTable("Logs");
                 });
 
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionEnablement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("EnabledAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EnabledBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectionId");
+
+                    b.HasIndex("Extension", "ConnectionId")
+                        .IsUnique();
+
+                    b.ToTable("ExtensionEnablements");
+                });
+
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EnablementId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrincipalId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrincipalType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnablementId", "PrincipalType", "PrincipalId")
+                        .IsUnique();
+
+                    b.ToTable("ExtensionGrants");
+                });
+
             modelBuilder.Entity("GreenGlow.Server.Data.HostConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -393,6 +454,9 @@ namespace GreenGlow.Server.Data.Migrations
                     b.Property<string>("IbmUser")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("SealedPassword")
                         .HasColumnType("TEXT");
@@ -684,6 +748,28 @@ namespace GreenGlow.Server.Data.Migrations
                     b.Navigation("Connection");
                 });
 
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionEnablement", b =>
+                {
+                    b.HasOne("GreenGlow.Server.Data.HostConnection", "Connection")
+                        .WithMany()
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Connection");
+                });
+
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionGrant", b =>
+                {
+                    b.HasOne("GreenGlow.Server.Data.ExtensionEnablement", "Enablement")
+                        .WithMany("Grants")
+                        .HasForeignKey("EnablementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enablement");
+                });
+
             modelBuilder.Entity("GreenGlow.Server.Data.IbmLogin", b =>
                 {
                     b.HasOne("GreenGlow.Server.Data.HostConnection", "Connection")
@@ -748,6 +834,11 @@ namespace GreenGlow.Server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Connection");
+                });
+
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionEnablement", b =>
+                {
+                    b.Navigation("Grants");
                 });
 
             modelBuilder.Entity("GreenGlow.Server.Data.HostConnection", b =>

@@ -33,6 +33,8 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
     public DbSet<MacroKey> MacroKeys => Set<MacroKey>();
     public DbSet<ColorTheme> Themes => Set<ColorTheme>();
     public DbSet<SavedSession> SavedSessions => Set<SavedSession>();
+    public DbSet<ExtensionEnablement> ExtensionEnablements => Set<ExtensionEnablement>();
+    public DbSet<ExtensionGrant> ExtensionGrants => Set<ExtensionGrant>();
     public DbSet<SigningKey> SigningKeys => Set<SigningKey>();
     public DbSet<SyncVersion> SyncVersions => Set<SyncVersion>();
     public DbSet<SyncChange> SyncChanges => Set<SyncChange>();
@@ -128,6 +130,19 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
             saved.Property(s => s.Name).UseCollation("NOCASE");
             saved.HasIndex(s => new { s.UserId, s.Name }).IsUnique();
             saved.HasOne(s => s.Connection).WithMany().HasForeignKey(s => s.ConnectionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<ExtensionEnablement>(enablement =>
+        {
+            enablement.HasIndex(e => new { e.Extension, e.ConnectionId }).IsUnique();
+            enablement.HasOne(e => e.Connection).WithMany().HasForeignKey(e => e.ConnectionId).OnDelete(DeleteBehavior.Cascade);
+            enablement.HasMany(e => e.Grants).WithOne(g => g.Enablement!).HasForeignKey(g => g.EnablementId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<ExtensionGrant>(grant =>
+        {
+            grant.Property(g => g.PrincipalType).HasConversion<string>();
+            grant.HasIndex(g => new { g.EnablementId, g.PrincipalType, g.PrincipalId }).IsUnique();
         });
 
         model.Entity<SigningKey>().HasKey(k => k.Name);

@@ -19,6 +19,7 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - administrators;
   - connections, who may use each one, and the theme a new session on it starts in;
   - themes (see below);
+  - extensions (Extensions tab): what each declares, read-only, and which connections and people it is enabled for;
   - the connection log;
   - the session limits;
   - branding: the name, short name, brand colour and icon, and the public address (see below).

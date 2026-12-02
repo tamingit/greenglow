@@ -245,6 +245,8 @@ public static class ConnectionSeed
             db.UserColors.RemoveRange(await db.UserColors.Where(c => c.ConnectionId == connection.Id).ToListAsync());
             db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => l.ConnectionId == connection.Id).ToListAsync());
             db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => s.ConnectionId == connection.Id).ToListAsync());
+            db.ExtensionEnablements.RemoveRange(await db.ExtensionEnablements.Include(e => e.Grants)
+                .Where(e => e.ConnectionId == connection.Id).ToListAsync());
             db.Connections.Remove(connection);
             removed.Add(connection.Name);
         }

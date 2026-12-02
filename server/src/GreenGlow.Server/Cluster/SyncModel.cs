@@ -21,7 +21,8 @@ public sealed class SyncModel
     [
         typeof(Setting), typeof(AppUser), typeof(SigningKey), typeof(HostConnection), typeof(ConnectionGrant),
         typeof(UserConnectionColor), typeof(SessionShare), typeof(ShareRecipient), typeof(Macro), typeof(MacroShare),
-        typeof(MacroKey), typeof(IbmLogin), typeof(ColorTheme), typeof(SavedSession),
+        typeof(MacroKey), typeof(IbmLogin), typeof(ColorTheme), typeof(SavedSession), typeof(ExtensionEnablement),
+        typeof(ExtensionGrant),
     ];
 
     private static readonly Lock CacheLock = new();

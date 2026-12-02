@@ -55,6 +55,7 @@ public static class AdminEndpoints
         admin.MapSignInAdminEndpoints();
         admin.MapBrandingEndpoints();
         admin.MapThemeAdminEndpoints();
+        Extensions.ExtensionEndpoints.MapExtensionEndpoints(admin);
 
         admin.MapGet("/directory/groups", (string? q, IDirectory directory, ILogger<IDirectory> log) =>
                 Directory(log, async () => Results.Json(new { groups = await directory.SearchGroupsAsync(q ?? "") })))

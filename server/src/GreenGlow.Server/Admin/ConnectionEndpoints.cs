@@ -89,6 +89,8 @@ public static class ConnectionEndpoints
             db.UserColors.RemoveRange(await db.UserColors.Where(c => c.ConnectionId == id).ToListAsync());
             db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => l.ConnectionId == id).ToListAsync());
             db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => s.ConnectionId == id).ToListAsync());
+            db.ExtensionEnablements.RemoveRange(await db.ExtensionEnablements.Include(e => e.Grants)
+                .Where(e => e.ConnectionId == id).ToListAsync());
             db.Connections.Remove(connection);
             await db.SaveChangesAsync();
             return Results.NoContent();

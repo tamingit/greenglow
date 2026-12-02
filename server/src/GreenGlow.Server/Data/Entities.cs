@@ -151,6 +151,12 @@ public sealed class IbmLogin
     /// <summary>The remembered password, sealed (see CredentialSeal); null when it isn't remembered.</summary>
     public string? SealedPassword { get; set; }
 
+    /// <summary>
+    /// The login a session with none of its own uses for the IBM i's file, database and print
+    /// servers: the one the user last signed on with for such a session. One per user and system.
+    /// </summary>
+    public bool IsDefault { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
@@ -233,6 +239,43 @@ public sealed class SavedSession
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// An extension enabled for a connection by an administrator, for this exact build of it (its
+/// folder's fingerprint): a new build, which may declare more, waits until it is enabled again.
+/// With no grants, it is for administrators only, as a connection is.
+/// </summary>
+public sealed class ExtensionEnablement
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>The extension's id, as its manifest gives it.</summary>
+    public required string Extension { get; set; }
+
+    public Guid ConnectionId { get; set; }
+    public HostConnection? Connection { get; set; }
+
+    /// <summary>The build that was reviewed (ExtensionCatalog.Fingerprint).</summary>
+    public required string Fingerprint { get; set; }
+
+    public string EnabledBy { get; set; } = "";
+    public DateTimeOffset EnabledAt { get; set; }
+    public List<ExtensionGrant> Grants { get; set; } = [];
+}
+
+/// <summary>A user or group an extension is enabled for, on one connection.</summary>
+public sealed class ExtensionGrant
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EnablementId { get; set; }
+    public ExtensionEnablement? Enablement { get; set; }
+    public PrincipalType PrincipalType { get; set; }
+
+    /// <summary>The directory object ID of the user or group.</summary>
+    public required string PrincipalId { get; set; }
+
+    public string DisplayName { get; set; } = "";
 }
 
 public enum PrincipalType

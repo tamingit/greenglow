@@ -487,3 +487,36 @@ body.admin {
 .admin-theme-reset {
   padding: 0.15rem 0.45rem;
 }
+
+/* Extensions: what each declares, for review, and where it is enabled. */
+.admin-review-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.25rem 1.5rem;
+}
+
+.admin-review h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.admin-review ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.admin-review code {
+  display: block;
+  margin-top: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-extension-connection {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--page-border);
+}
+
+.admin-extension-connection h4 {
+  margin: 0 0 0.375rem;
+}
