@@ -16,10 +16,16 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // A file goes as it is (a package's bytes); anything else as JSON.
   const response = await fetch(path, {
     method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers:
+      body === undefined
+        ? {}
+        : {
+            'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json',
+          },
+    body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
   });
   if (response.status === 401) {
     location.assign(`auth/signin?returnUrl=${encodeURIComponent(location.pathname)}`);

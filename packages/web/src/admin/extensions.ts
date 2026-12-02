@@ -1,8 +1,9 @@
-// Extensions: those built into this server's image, each with what it declares (the screens it
-// works with, what makes it act, what it may change on a screen and why, the IFS folders it may
-// read and write, and the queries it may run), for review; they can't be edited, being the
-// extension's own. Each is enabled per connection, for users and groups; a new build of it waits
-// until it is enabled again.
+// Extensions: the packages (.ggx) this server keeps, uploaded here or taken from a node's
+// extensions folder and synced to every node, each with what it declares (the screens it works
+// with, what makes it act, what it may change on a screen and why, the IFS folders it may read and
+// write, and the queries it may run), for review; they can't be edited, being the extension's own.
+// Each is enabled per connection, for users and groups; a new build of it waits until it is
+// enabled again.
 
 import { api, type DirectoryEntry } from './api.ts';
 import { button, h, notify } from './dom.ts';
@@ -50,7 +51,8 @@ interface Enabled {
 
 interface Extension {
   id: string | null;
-  folder: string;
+  version: string | null;
+  source: string;
   loaded: boolean;
   problems: string[];
   manifest: Manifest | null;
@@ -150,9 +152,10 @@ export function extensionsPanel(): { element: HTMLElement; load(): Promise<void>
       h('p', {
         class: 'admin-intro',
         text:
-          'Extensions built into this server. Review what each declares, then enable it for a connection and the people it is for; ' +
-          'with no one named, it is for administrators only. Nothing runs where it isn’t enabled.',
+          'Extension packages this server keeps, on every node. Review what each declares, then enable it for a connection and ' +
+          'the people it is for; with no one named, it is for administrators only. Nothing runs where it isn’t enabled.',
       }),
+      upload(),
       ...(extensions.length === 0
         ? [h('p', { class: 'admin-intro', text: 'This server has no extensions.' })]
         : extensions.map((e) => card(e, connections))),
@@ -169,9 +172,64 @@ export function extensionsPanel(): { element: HTMLElement; load(): Promise<void>
     }
   }
 
+  /** Upload a .ggx: it replaces the extension's package on every node, an older version too. */
+  function upload(): HTMLElement {
+    const file = h('input', {
+      class: 'admin-input',
+      id: 'extension-package',
+      type: 'file',
+      accept: '.ggx,application/zip',
+    });
+    file.addEventListener('change', () => {
+      const picked = file.files?.[0];
+      file.value = '';
+      if (!picked) return;
+      void (async () => {
+        try {
+          const stored = await api<{ id: string; version: string; outcome: string }>(
+            'POST',
+            'api/admin/extensions',
+            picked,
+          );
+          notify(`${stored.id}: ${stored.outcome}. The other nodes have it within a minute.`);
+          await load();
+        } catch (error) {
+          notify((error as Error).message, true);
+        }
+      })();
+    });
+    return h(
+      'div',
+      { class: 'admin-row' },
+      h('label', { for: 'extension-package', text: 'Upload a package (.ggx)' }),
+      file,
+    );
+  }
+
+  function remove(id: string, name: string): HTMLButtonElement {
+    return button(
+      'Remove',
+      () => {
+        if (
+          !confirm(
+            `Remove ${name} from every node? Where it is enabled, it is disabled. ` +
+              'If a node’s extensions folder holds it, take it out there too, or that node adds it again when it starts.',
+          )
+        )
+          return;
+        void run(
+          () => api('DELETE', `api/admin/extensions/${encodeURIComponent(id)}`),
+          `${name} is removed.`,
+        );
+      },
+      'admin-btn admin-btn-danger',
+    );
+  }
+
   function card(e: Extension, connections: Connection[]): HTMLElement {
     const m = e.manifest;
-    const title = m ? `${m.name} ${m.version}` : e.folder;
+    const title = m ? `${m.name} ${m.version}` : (e.id ?? 'A package');
+    const from = h('p', { class: 'admin-intro', text: `Added by ${e.source}.` });
     if (!e.loaded || !m)
       return h(
         'section',
@@ -182,13 +240,17 @@ export function extensionsPanel(): { element: HTMLElement; load(): Promise<void>
           title,
           h('span', { class: 'admin-tag', 'data-tone': 'warn', text: 'not loaded' }),
         ),
+        from,
         h('ul', {}, ...e.problems.map((p) => h('li', { text: p }))),
+        e.id ? h('div', { class: 'admin-row' }, remove(e.id, title)) : null,
       );
     return h(
       'section',
       { class: 'admin-card', 'aria-label': title, 'data-extension': m.id },
       h('h2', {}, title, h('span', { class: 'admin-tag', text: m.id })),
       m.description ? h('p', { class: 'admin-intro', text: m.description }) : null,
+      from,
+      h('div', { class: 'admin-row' }, remove(m.id, m.name)),
       review(m),
       h('h3', { text: 'Enabled for' }),
       ...connections.map((c) =>

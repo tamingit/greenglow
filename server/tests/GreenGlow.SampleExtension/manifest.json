@@ -11,7 +11,9 @@
       "match": [{ "text": "IBM i Main Menu" }]
     }
   },
-  "triggers": [{ "screen": "main-menu", "description": "Logs that it saw the screen and presses Enter" }],
+  "triggers": [
+    { "screen": "main-menu", "description": "Logs that it saw the screen and presses Enter" }
+  ],
   "changes": [{ "screen": "main-menu", "keys": ["Enter"], "reason": "Releases the screen" }],
   "ifs": { "read": ["/placeholder"], "write": ["/placeholder/out"] },
   "queries": {

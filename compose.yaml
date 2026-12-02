@@ -39,6 +39,9 @@ services:
     volumes:
       - ./certs:/app/certs:ro
       - ./config:/app/config:ro
+      # Extension packages (.ggx) to add at start, when newer than the one kept (the admin page
+      # uploads them too). Every node gets them through sync; enable them on the admin page.
+      - ./extensions:/app/extensions:ro
       # The SQLite database: settings, users, connections, logs and shares.
       - greenglow-data:/app/data
     read_only: true

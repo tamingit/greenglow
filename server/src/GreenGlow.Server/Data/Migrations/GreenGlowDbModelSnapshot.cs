@@ -367,6 +367,42 @@ namespace GreenGlow.Server.Data.Migrations
                     b.ToTable("ExtensionGrants");
                 });
 
+            modelBuilder.Entity("GreenGlow.Server.Data.ExtensionPackage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AddedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Extension")
+                        .IsUnique();
+
+                    b.ToTable("ExtensionPackages");
+                });
+
             modelBuilder.Entity("GreenGlow.Server.Data.HostConnection", b =>
                 {
                     b.Property<Guid>("Id")

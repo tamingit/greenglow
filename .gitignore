@@ -44,3 +44,6 @@ test-results/
 config/connections.json
 # A brand icon for Setup__Brand__IconFile (an organisation's own artwork)
 config/*.png
+
+# Extension packages for compose.yaml (company-specific, never committed)
+/extensions/

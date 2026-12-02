@@ -388,4 +388,27 @@ public sealed class ClusterTests
         var response = await factory.CreateClient().PostAsync("/cluster/status", new StringContent("", Encoding.UTF8));
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task AnExtensionPackageUploadedOnOneNodeLoadsOnTheOther()
+    {
+        await using var cluster = new TestCluster();
+        cluster.Start(1);
+        cluster.Start(2);
+        var one = await cluster.AdminAsync(1);
+        var two = await cluster.AdminAsync(2);
+        var uploaded = await one.PostAsync("/api/admin/extensions",
+            new ByteArrayContent(ExtensionEnableTests.SamplePackage()) { Headers = { ContentType = new("application/octet-stream") } });
+        Assert.True(uploaded.IsSuccessStatusCode, await uploaded.Content.ReadAsStringAsync());
+        await cluster.SettleAsync();
+
+        var there = (await JsonAsync(await two.GetAsync("/api/admin/extensions"))).GetProperty("extensions").EnumerateArray().Single();
+        Assert.True(there.GetProperty("loaded").GetBoolean());
+        var here = (await JsonAsync(await one.GetAsync("/api/admin/extensions"))).GetProperty("extensions").EnumerateArray().Single();
+        Assert.Equal(here.GetProperty("fingerprint").GetString(), there.GetProperty("fingerprint").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await two.DeleteAsync("/api/admin/extensions/sample")).StatusCode);
+        await cluster.SettleAsync();
+        Assert.Empty((await JsonAsync(await one.GetAsync("/api/admin/extensions"))).GetProperty("extensions").EnumerateArray());
+    }
 }

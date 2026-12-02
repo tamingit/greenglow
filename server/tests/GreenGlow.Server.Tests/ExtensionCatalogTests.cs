@@ -1,6 +1,5 @@
 using GreenGlow.Extensions;
 using GreenGlow.Server.Extensions;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GreenGlow.Server.Tests;
 
@@ -19,47 +18,61 @@ public sealed class ExtensionCatalogTests
         return root;
     }
 
-    private static ExtensionCatalog Catalog(string root) =>
-        new(new ExtensionOptions { Directory = root }, NullLogger<ExtensionCatalog>.Instance);
+    private static AvailableExtension Loaded(string root) =>
+        ExtensionCatalog.Load(ExtensionCatalog.ReadFolder(Path.Combine(root, "sample")), "test");
 
     [Fact]
     public void TheSampleLoadsWithItsManifestAndAFingerprint()
     {
         var root = SampleFolder();
-        var sample = Assert.Single(Catalog(root).All);
+        var sample = Loaded(root);
         Assert.True(sample.Loaded, string.Join("; ", sample.Problems));
         Assert.Equal(("sample", "Sample extension"), (sample.Manifest!.Id, sample.Manifest.Name));
         Assert.Equal(["Enter"], sample.Manifest.Changes.Single().Keys);
         Assert.Equal(["/placeholder"], sample.Manifest.Ifs!.Read);
         Assert.Matches("^[0-9a-f]{64}$", sample.Fingerprint);
 
-        // A change to anything in the folder is another build.
+        // As a .ggx it is the same package; any change to a file is another one.
+        var files = ExtensionCatalog.ReadFolder(Path.Combine(root, "sample"));
+        Assert.Equal(sample.Fingerprint, ExtensionCatalog.Read(files.Zip()).Fingerprint);
+        Assert.True(ExtensionCatalog.Load(ExtensionCatalog.Read(files.Zip()), "zip").Loaded);
         File.AppendAllText(Path.Combine(root, "sample", "manifest.json"), " ");
-        Assert.NotEqual(sample.Fingerprint, Assert.Single(Catalog(root).All).Fingerprint);
+        Assert.NotEqual(sample.Fingerprint, Loaded(root).Fingerprint);
     }
 
     [Fact]
     public void AManifestWithProblemsNeverLoads()
     {
-        var root = SampleFolder(m => m.Replace("\"keys\": [\"Enter\"]", "\"keys\": [\"Attention\"]"));
-        var sample = Assert.Single(Catalog(root).All);
+        var sample = Loaded(SampleFolder(m => m.Replace("\"keys\": [\"Enter\"]", "\"keys\": [\"Attention\"]")));
         Assert.False(sample.Loaded);
         Assert.Contains("changes.main-menu: Attention isn't a key that may be declared", sample.Problems);
-        Assert.Null(Catalog(root).Find("sample"));
     }
 
     [Fact]
-    public void AMissingAssemblyOrClassIsSaid()
+    public void AMissingClassOrAPackageThatIsntOneIsSaid()
     {
-        var root = SampleFolder(m => m.Replace("GreenGlow.SampleExtension.SampleExtension", "GreenGlow.SampleExtension.Missing"));
-        var sample = Assert.Single(Catalog(root).All);
+        var sample = Loaded(SampleFolder(m => m.Replace("GreenGlow.SampleExtension.SampleExtension", "GreenGlow.SampleExtension.Missing")));
         Assert.False(sample.Loaded);
         Assert.StartsWith("GreenGlow.SampleExtension.dll:", Assert.Single(sample.Problems));
+        Assert.Equal(["it isn't a .ggx package (a zip)"], ExtensionCatalog.Read("not a zip"u8.ToArray()).Problems);
     }
 
     [Fact]
-    public void NoFolderMeansNoExtensions() =>
-        Assert.Empty(new ExtensionCatalog(new ExtensionOptions(), NullLogger<ExtensionCatalog>.Instance).All);
+    public void APackageCantReachOutOfItself()
+    {
+        using var output = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            zip.CreateEntry("../escape.dll").Open().Dispose();
+        Assert.Equal(["a file in it has an unsafe path"], ExtensionCatalog.Read(output.ToArray()).Problems);
+    }
+
+    [Theory]
+    [InlineData("1.10.0", "1.9.0", 1)]
+    [InlineData("1.0", "1.0.0", 0)]
+    [InlineData("2.0.0-beta", "1.9.9", 1)]
+    [InlineData("1.0.0", "1.0.1", -1)]
+    public void VersionsCompareNumberByNumber(string a, string b, int expected) =>
+        Assert.Equal(expected, Math.Sign(ExtensionCatalog.CompareVersions(a, b)));
 
     private static ExtensionManifest Manifest(string json) => Manifests.Parse(json)!;
 

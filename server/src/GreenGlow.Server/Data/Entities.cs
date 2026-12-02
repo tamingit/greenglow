@@ -242,6 +242,31 @@ public sealed class SavedSession
 }
 
 /// <summary>
+/// An extension's package (a .ggx: a zip of its manifest and assemblies), one per extension,
+/// uploaded on the admin page or imported from a node's Extensions__Directory. It is in the
+/// database so every node of a cluster gets the same one, and loads it.
+/// </summary>
+public sealed class ExtensionPackage
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>The extension's id, from its manifest: one package per extension.</summary>
+    public required string Extension { get; set; }
+
+    public required string Version { get; set; }
+
+    /// <summary>What an enabling is for (ExtensionCatalog.Fingerprint of its files).</summary>
+    public required string Fingerprint { get; set; }
+
+    public required byte[] Content { get; set; }
+
+    /// <summary>Who or what put it here: an administrator's upload, or a node's folder.</summary>
+    public string AddedBy { get; set; } = "";
+
+    public DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>
 /// An extension enabled for a connection by an administrator, for this exact build of it (its
 /// folder's fingerprint): a new build, which may declare more, waits until it is enabled again.
 /// With no grants, it is for administrators only, as a connection is.

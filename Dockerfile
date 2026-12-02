@@ -41,7 +41,8 @@ ADD https://public.dhe.ibm.com/software/ibmi/products/odbc/debs/dists/1.1.0/ibmi
 RUN apt-get update \
  && apt-get install -y --no-install-recommends unixodbc ibm-iaccess \
  && rm -rf /var/lib/apt/lists/*
-# Extensions: a company image copies its own into /app/extensions (FROM this image).
+# Extensions: .ggx packages in /app/extensions (a mounted folder) are added at start, when newer
+# than the one kept; they are also uploaded on the admin page. Either way every node gets them.
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
     Server__StaticDir=/app/wwwroot \

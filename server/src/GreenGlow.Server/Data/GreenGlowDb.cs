@@ -33,6 +33,7 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
     public DbSet<MacroKey> MacroKeys => Set<MacroKey>();
     public DbSet<ColorTheme> Themes => Set<ColorTheme>();
     public DbSet<SavedSession> SavedSessions => Set<SavedSession>();
+    public DbSet<ExtensionPackage> ExtensionPackages => Set<ExtensionPackage>();
     public DbSet<ExtensionEnablement> ExtensionEnablements => Set<ExtensionEnablement>();
     public DbSet<ExtensionGrant> ExtensionGrants => Set<ExtensionGrant>();
     public DbSet<SigningKey> SigningKeys => Set<SigningKey>();
@@ -132,6 +133,7 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
             saved.HasOne(s => s.Connection).WithMany().HasForeignKey(s => s.ConnectionId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        model.Entity<ExtensionPackage>().HasIndex(p => p.Extension).IsUnique();
         model.Entity<ExtensionEnablement>(enablement =>
         {
             enablement.HasIndex(e => new { e.Extension, e.ConnectionId }).IsUnique();

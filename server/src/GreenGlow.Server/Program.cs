@@ -77,9 +77,11 @@ builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<BrandStore>();
 builder.Services.AddSingleton<ThemeCatalog>();
 builder.Services.AddSingleton(ConnectionDebug.From(builder.Configuration));
-// Extensions built into this server's image (Extensions__Directory); none run until enabled for a connection.
+// Extensions: packages in the database (uploaded, or imported from Extensions__Directory), the same
+// on every node; none runs until enabled for a connection.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Extensions").Get<GreenGlow.Server.Extensions.ExtensionOptions>() ?? new());
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.ExtensionCatalog>();
+builder.Services.AddHostedService(s => s.GetRequiredService<GreenGlow.Server.Extensions.ExtensionCatalog>());
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.ExtensionAccess>();
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.Documents>();
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.IQueryRunner, GreenGlow.Server.Extensions.OdbcQueryRunner>();

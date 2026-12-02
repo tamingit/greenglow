@@ -14,6 +14,8 @@ public sealed class ExtensionAccess(IDbContextFactory<GreenGlowDb> dbs, Extensio
 {
     public async Task<IReadOnlyList<AvailableExtension>> ActiveAsync(CurrentUser user, string connection, CancellationToken cancel = default)
     {
+        // What another node stored since the last look counts already.
+        await catalog.RefreshAsync(cancel);
         if (!catalog.All.Any(e => e.Loaded)) return [];
         await using var db = await dbs.CreateDbContextAsync(cancel);
         var enabled = await db.ExtensionEnablements.AsNoTracking().Include(e => e.Grants)
@@ -46,6 +48,7 @@ public static class ExtensionEndpoints
     {
         admin.MapGet("/extensions", async (ExtensionCatalog catalog, IDbContextFactory<GreenGlowDb> dbs) =>
         {
+            await catalog.RefreshAsync();
             await using var db = await dbs.CreateDbContextAsync();
             var enablements = await db.ExtensionEnablements.AsNoTracking().Include(e => e.Grants).Include(e => e.Connection).ToListAsync();
             var connections = await db.Connections.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
@@ -56,7 +59,9 @@ public static class ExtensionEndpoints
                 extensions = catalog.All.Select(e => new
                 {
                     id = e.Manifest?.Id,
-                    folder = Path.GetFileName(e.Folder),
+                    version = e.Manifest?.Version,
+                    // Who or what stored this package: an administrator, or a node's folder.
+                    source = e.Source,
                     loaded = e.Loaded,
                     problems = e.Problems,
                     fingerprint = e.Fingerprint,
@@ -78,6 +83,34 @@ public static class ExtensionEndpoints
                     }),
                 }),
             });
+        });
+
+        // A .ggx package, as the request's body: checked, loaded once to be sure it runs, then stored for
+        // every node, replacing the extension's package if it has one (an older version too: a rollback).
+        admin.MapPost("/extensions", async (HttpContext context, ExtensionCatalog catalog, ExtensionOptions options) =>
+        {
+            var most = options.MaxPackageMegabytes * 1024L * 1024;
+            if (context.Request.ContentLength > most)
+                return Results.BadRequest(new { error = "package", message = $"A package is at most {options.MaxPackageMegabytes} MB." });
+            using var body = new MemoryStream();
+            await context.Request.Body.CopyToAsync(body);
+            if (body.Length > most)
+                return Results.BadRequest(new { error = "package", message = $"A package is at most {options.MaxPackageMegabytes} MB." });
+            var files = ExtensionCatalog.Read(body.ToArray());
+            var loaded = ExtensionCatalog.Load(files, "upload");
+            if (!loaded.Loaded)
+                return Results.BadRequest(new { error = "package", message = "The package can't be used: " + string.Join("; ", loaded.Problems) });
+            var who = CurrentUser.From(context.User)!.Upn;
+            var outcome = await catalog.StoreAsync(files, who, onlyIfNewer: false);
+            await catalog.RefreshAsync();
+            return Results.Json(new { id = files.Manifest!.Id, version = files.Manifest.Version, outcome });
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(100L * 1024 * 1024));
+
+        admin.MapDelete("/extensions/{id}", async (string id, ExtensionCatalog catalog) =>
+        {
+            if (!await catalog.RemoveAsync(id)) return Results.NotFound();
+            await catalog.RefreshAsync();
+            return Results.NoContent();
         });
 
         // Enables the present build for a connection, for these users and groups (none: administrators only).
