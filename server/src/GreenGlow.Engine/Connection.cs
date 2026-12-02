@@ -18,6 +18,13 @@ public sealed record ConnectionConfig
 
     /// <summary>Record the session for offline replay (dev only).</summary>
     public RecordingOptions? Recording { get; init; }
+
+    /// <summary>
+    /// Report what the engine skips, with the bytes, as <see cref="ConnectionEvent.Debug"/>
+    /// events (DEBUG_CONNECTION). Restore Screen records are never shown: they can carry what
+    /// was typed into nondisplay fields.
+    /// </summary>
+    public bool Debug { get; init; }
 }
 
 /// <param name="Now">The clock, in milliseconds.</param>
@@ -173,6 +180,12 @@ public abstract record ConnectionEvent
         public override string Type => "pc-command";
     }
 
+    /// <summary>What the engine skipped, with the bytes; only with <see cref="ConnectionConfig.Debug"/>.</summary>
+    public sealed record Debug(string Message) : ConnectionEvent
+    {
+        public override string Type => "debug";
+    }
+
     public sealed record ProtocolError(string Message) : ConnectionEvent
     {
         public override string Type => "protocol-error";
@@ -232,7 +245,10 @@ public sealed class Connection
         _negotiator = new TelnetNegotiator(new NegotiationConfig(terminal.TerminalType, config.DeviceName, config.SignOn));
         _recording = config.Recording is { } options ? new SessionRecording(new Recorder(options.Now)) : null;
         _blank = config.Recording?.Blank ?? Blank.None;
+        _debug = config.Debug;
     }
+
+    private readonly bool _debug;
 
     public TerminalModel Terminal { get; }
 
@@ -255,7 +271,10 @@ public sealed class Connection
                 continue;
             }
             Log(Telnet.EncodeTelnetEvent(telnetEvent));
+            if (_debug && telnetEvent is TelnetEvent.Control control)
+                result.Events.Add(new ConnectionEvent.Debug($"Ignored Telnet command {control.Code}"));
             var negotiation = _negotiator.Handle(telnetEvent);
+            if (_debug) result.Events.AddRange(negotiation.Notes.Select(n => new ConnectionEvent.Debug(n)));
             foreach (var chunk in negotiation.Send) Send(result, OutboundKind.Negotiation, chunk);
             foreach (var e in negotiation.Events)
             {
@@ -356,7 +375,9 @@ public sealed class Connection
                 result.Events.Add(new ConnectionEvent.Record(parsed.Record));
                 var applied = DataStream.ApplyRecord(_screen, parsed.Record, Terminal.Wide);
                 result.Events.AddRange(applied.Events);
-                if (applied.Changed && PcCommands.Find(parsed.Record.Data, _screen.Buffer) is { } pc)
+                var pc = applied.Changed ? PcCommands.Find(parsed.Record.Data, _screen.Buffer) : null;
+                if (_debug) result.Events.AddRange(Diagnostics.Explain(parsed.Record, applied, pc is not null));
+                if (pc is not null)
                 {
                     // Keys typed from now on wait for the program's next screen.
                     _pcCommand = true;

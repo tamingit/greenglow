@@ -776,6 +776,8 @@ function describe(event: ConnectionEvent): string | undefined {
       return `Error: ${event.message}`;
     case 'negative-response':
       return `Sent negative response ${formatResponseCode(event.code)}`;
+    case 'debug':
+      return `Debug: ${event.message}`;
     default:
       return undefined;
   }

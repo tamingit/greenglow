@@ -89,6 +89,9 @@ public sealed class ApplyResult
 
     /// <summary>Where saved-screen data sits in the record's data, so a recording can blank it.</summary>
     public List<DataRange> Restores { get; } = [];
+
+    /// <summary>What the record carried that was skipped on purpose, for DEBUG_CONNECTION.</summary>
+    public List<string> Ignored { get; } = [];
 }
 
 /// <summary>A data stream error, with the negative response code a 5494 would send for it.</summary>
@@ -136,7 +139,11 @@ public static class DataStream
                 return result;
             case Opcode.OutputOnly:
                 // After a System Request the host may send 2 bytes here that aren't commands.
-                if ((record.Flags & RecordFlag.Srq) != 0) return result;
+                if ((record.Flags & RecordFlag.Srq) != 0)
+                {
+                    result.Ignored.Add($"Skipped an output-only record after System Request: {Convert.ToHexString(record.Data).ToLowerInvariant()}");
+                    return result;
+                }
                 break;
         }
         // Other opcodes (Put/Get, Save, Restore, Read Immediate, Read Screen) carry commands.
@@ -477,9 +484,12 @@ public static class DataStream
                     break;
                 }
                 case Order.Wea:
+                {
                     // Extended attributes are not declared in the QUERY reply, so they are ignored.
-                    reader.Bytes(2);
+                    var attribute = reader.Bytes(2);
+                    result.Ignored.Add($"Skipped a WEA order (extended attribute): type {Hex(attribute[0])} value {Hex(attribute[1])}");
                     break;
+                }
                 case Order.Wdsf:
                 {
                     var header = reader.PeekBytes(4);

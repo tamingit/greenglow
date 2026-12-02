@@ -30,7 +30,8 @@ public sealed class SessionManager(
     ConnectionLogger connectionLog,
     ClusterNode node,
     TimeProvider clock,
-    ILoggerFactory loggers) : IAsyncDisposable
+    ILoggerFactory loggers,
+    ConnectionDebug? debug = null) : IAsyncDisposable
 {
     /// <summary>The refusal code of a draining node.</summary>
     public const string Draining = "draining";
@@ -97,7 +98,8 @@ public sealed class SessionManager(
             var device = PickDevice(owner, target, spare);
             var id = Guid.NewGuid();
             session = new HostSession(id, owner, target, device, clock.GetUtcNow(),
-                cancel => connector.ConnectAsync(target, cancel), clock, loggers.CreateLogger<HostSession>(), signOn);
+                cancel => connector.ConnectAsync(target, cancel), clock, loggers.CreateLogger<HostSession>(), signOn,
+                debug?.Enabled == true);
             _sessions[id] = session;
         }
 
@@ -204,4 +206,14 @@ public sealed class SessionManager(
     {
         await Task.WhenAll(_sessions.Values.Select(s => s.DisposeAsync().AsTask()));
     }
+}
+
+/// <summary>
+/// DEBUG_CONNECTION=true: each session's owner sees in their browser's session log what the
+/// engine skipped or couldn't handle, with the host's bytes (Diagnostics.cs). Off by default.
+/// </summary>
+public sealed record ConnectionDebug(bool Enabled)
+{
+    public static ConnectionDebug From(IConfiguration configuration) =>
+        new(configuration["DEBUG_CONNECTION"]?.Trim().ToLowerInvariant() is "true" or "1" or "yes");
 }

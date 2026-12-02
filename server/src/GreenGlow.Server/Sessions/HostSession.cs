@@ -92,7 +92,8 @@ public sealed class HostSession : IAsyncDisposable
         Func<CancellationToken, Task<(TcpClient, Stream)>> connect,
         TimeProvider clock,
         ILogger log,
-        AutoSignOn? signOn = null)
+        AutoSignOn? signOn = null,
+        bool debug = false)
     {
         _autoSignOn = signOn;
         _clock = clock;
@@ -109,6 +110,7 @@ public sealed class HostSession : IAsyncDisposable
             TerminalType = TerminalType,
             DeviceName = deviceName,
             SignOn = signOn,
+            Debug = debug,
         });
     }
 
@@ -291,6 +293,11 @@ public sealed class HostSession : IAsyncDisposable
                     DeviceName = actual;
                     FactsChanged?.Invoke(this);
                     Broadcast(EventMessage(e));
+                    break;
+                case ConnectionEvent.Debug:
+                    // DEBUG_CONNECTION: the bytes go to the owner's own browsers only, never to
+                    // people it is shared with, and never to the server's log.
+                    foreach (var frontend in _frontends.Where(f => f.Role == FrontendRole.Owner)) frontend.Outbox.Post(EventMessage(e));
                     break;
                 case ConnectionEvent.PcCommand:
                     // Only the browser at the keyboard runs it: the person who drove the program

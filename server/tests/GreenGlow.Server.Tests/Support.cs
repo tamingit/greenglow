@@ -117,7 +117,8 @@ public sealed class RelayFactory(Dictionary<string, string?> settings) : WebAppl
         });
     }
 
-    public static RelayFactory For(string targets, string labels = "", int? max = null, string? caFile = null)
+    public static RelayFactory For(string targets, string labels = "", int? max = null, string? caFile = null,
+        IReadOnlyDictionary<string, string?>? more = null)
     {
         var s = new Dictionary<string, string?>
         {
@@ -127,6 +128,7 @@ public sealed class RelayFactory(Dictionary<string, string?> settings) : WebAppl
         };
         if (max is not null) s["Sessions:MaxConnections"] = max.ToString();
         if (caFile is not null) s["Relay:CaFile"] = caFile;
+        foreach (var (key, value) in more ?? new Dictionary<string, string?>()) s[key] = value;
         return new RelayFactory(s);
     }
 

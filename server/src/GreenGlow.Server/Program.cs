@@ -76,6 +76,7 @@ builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(s => new 
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<BrandStore>();
 builder.Services.AddSingleton<ThemeCatalog>();
+builder.Services.AddSingleton(ConnectionDebug.From(builder.Configuration));
 builder.Services.AddSingleton<BrandSetup>();
 builder.Services.AddSingleton<ConnectionLogger>();
 builder.Services.AddSingleton<TargetCatalog>();
@@ -201,6 +202,8 @@ foreach (var target in targets.Where(t => t.Secure && !app.Services.GetRequiredS
     log.LogWarning(
         "target {Target} is TLS without a CA: its certificate is not verified. Set Relay__CaPem or Relay__CaFile, or trust its CA on the admin page, to verify it",
         target.Name);
+if (app.Services.GetRequiredService<ConnectionDebug>().Enabled)
+    log.LogWarning("DEBUG_CONNECTION is on: each session's owner sees, in their browser's session log, host bytes the engine skips");
 if (cluster.Clustered)
 {
     log.LogInformation("node {Node}; peers {Peers}", cluster.NodeId,

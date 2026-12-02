@@ -366,6 +366,13 @@
   <h2>Good to know</h2>
   <ul>
     <li>
+      <code>DEBUG_CONNECTION=true</code> in the server's environment shows each session's owner, in
+      their session log (menu, Show session log), what GreenGlow skipped or couldn't handle from the
+      IBM i, with its bytes: for instance a program's STRPCCMD screen it didn't recognise. Only the
+      owner's own browser gets these, never people the session is shared with, and nothing is
+      written to the server's log. Turn it off again when you're done.
+    </li>
+    <li>
       Every session runs on the GreenGlow server, so the IBM i sees the server's address, not the
       user's PC. The connection log has each user's own address.
     </li>

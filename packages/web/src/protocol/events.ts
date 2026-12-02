@@ -32,6 +32,8 @@ export type ConnectionEvent =
   | { type: 'unsupported'; what: string }
   | { type: 'data-stream-error'; message: string }
   | { type: 'protocol-error'; message: string }
+  /** DEBUG_CONNECTION: what the engine skipped, with the host's bytes (the owner's browsers only). */
+  | { type: 'debug'; message: string }
   | { type: 'alarm' }
   /**
    * A program asked the display to run a PC command (STRPCCMD). Only the browser at the

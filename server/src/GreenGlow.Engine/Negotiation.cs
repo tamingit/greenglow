@@ -42,6 +42,9 @@ public sealed class NegotiationResult
 {
     public List<byte[]> Send { get; } = [];
     public List<NegotiationEvent> Events { get; } = [];
+
+    /// <summary>What the host asked for that was refused or ignored, for DEBUG_CONNECTION.</summary>
+    public List<string> Notes { get; } = [];
 }
 
 public sealed class TelnetNegotiator
@@ -142,6 +145,7 @@ public sealed class TelnetNegotiator
                 else if (!LocalOptions.Contains(option))
                 {
                     Reply(NegotiationCommand.Wont);
+                    result.Notes.Add($"Refused the host's DO {Telnet.OptionName(option)} with WONT");
                 }
                 else if (_local.Add(option))
                 {
@@ -155,6 +159,7 @@ public sealed class TelnetNegotiator
                 if (!RemoteOptions.Contains(option))
                 {
                     Reply(NegotiationCommand.Dont);
+                    result.Notes.Add($"Refused the host's WILL {Telnet.OptionName(option)} with DONT");
                 }
                 else if (_remote.Add(option))
                 {
@@ -169,7 +174,14 @@ public sealed class TelnetNegotiator
 
     private void Subnegotiate(int option, byte[] data, NegotiationResult result)
     {
-        if (data.Length == 0 || data[0] != SendVerb) return;
+        // Only the option and verb are noted: a SEND list may carry a seed.
+        if (data.Length == 0 || data[0] != SendVerb)
+        {
+            result.Notes.Add($"Ignored a {Telnet.OptionName(option)} subnegotiation ({(data.Length == 0 ? "empty" : $"verb {data[0]}")})");
+            return;
+        }
+        if (option is not (TelnetOption.TerminalType or TelnetOption.NewEnviron))
+            result.Notes.Add($"Ignored a {Telnet.OptionName(option)} subnegotiation");
 
         if (option == TelnetOption.TerminalType)
         {

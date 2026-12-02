@@ -253,10 +253,12 @@ public sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>`targets` is the Relay:Targets text; by default "test" is the fake host.</summary>
-    public static async Task<Rig> StartAsync(int? max = null, Func<int, string>? targets = null, string? caFile = null)
+    public static async Task<Rig> StartAsync(int? max = null, Func<int, string>? targets = null, string? caFile = null,
+        IReadOnlyDictionary<string, string?>? more = null)
     {
         var host = await FakeIbmI.StartAsync();
-        return new Rig(host, RelayFactory.For(targets?.Invoke(host.Port) ?? $"test=tcp://127.0.0.1:{host.Port}", max: max, caFile: caFile));
+        return new Rig(host, RelayFactory.For(targets?.Invoke(host.Port) ?? $"test=tcp://127.0.0.1:{host.Port}", max: max, caFile: caFile,
+            more: more));
     }
 
     /// <summary>A rig over a host and factory the caller owns (it disposes neither).</summary>

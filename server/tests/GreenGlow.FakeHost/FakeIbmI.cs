@@ -565,6 +565,8 @@ public sealed class FakeIbmI : IAsyncDisposable
             Text("IBM i Main Menu"),
             [0x20],
             Sba(4, 2),
+            // A WEA order (extended attribute: colour), as real menus carry; the engine skips it.
+            [0x12, 0x01, 0x22],
             Text("Select one of the following:"),
             Sba(6, 5),
             Text("1. Placeholder option one"),

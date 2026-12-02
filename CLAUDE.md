@@ -217,6 +217,7 @@ Settings use ASP.NET Core names (`Section__Key`) from the environment, and in De
 | `Relay__CaFile`, `Relay__CaPem` | The CA for `tls://` connections, as a file or as PEM text. The text wins |
 | `Sessions__MaxFrontends` (2), `Sessions__IdleMinutes` (5), `Sessions__MaxConnections` (50) | Defaults for the limits. A value an administrator saves wins |
 | `Files__IdleMinutes` (15), `Files__UploadCcsid` (1208), `Files__MaxUploadMegabytes` (2048), `Files__PageSize` (2000) | The Files panel: how long an unused file server sign-on lasts, the CCSID a new file is tagged with (its bytes are never converted), the largest file one upload may send, and how many entries of a folder show at a time (the last row fetches the next page; e2e uses 100) |
+| `DEBUG_CONNECTION` (false) | Each session's owner sees in their browser's session log what the engine skipped or couldn't handle in a host record, with the host's bytes in hex and as text (`Diagnostics.cs`): unrecognised STRPCCMD-like screens (`PCO`), unhandled orders and structured fields, WEA orders, refused Telnet options. Never Restore Screen records, never what the client sends, never to people it's shared with, never to the server log. For working out a screen that misbehaves on a system you can't capture |
 | `Printer__IdleMinutes` (15) | How long, in minutes, an unused printer output sign-on lasts. `Printer__Port` and `Printer__SecurePort` point at the fake IBM i in tests, and are ignored in Production |
 | `Dev__Groups` | Stand-in directory groups (members may be `*`). Not honoured in Production |
 | `Cluster__NodeId` (1) | This node's number, 1 to 9, used in its device names. Give every GreenGlow that reaches the same IBM i its own number. The pipeline gives production 1 and the test instance 8; e2e uses 7 (and 6 for its demo server); the demo compose file uses 5 |
@@ -345,7 +346,7 @@ Recordings and test screens:
     - Trusting and removing a CA are written to the connection log.
   - With no CA for a connection, `tls://` accepts any certificate. It is still encrypted but unverified, so the server warns at startup and the page and admin page say "unverified". Never weaken verification when a CA is set, and never hide that it is off.
   - `tcp://` (plain Telnet) is allowed only for test systems that don't offer TLS, and the fake IBM i. It must be chosen explicitly per target, and the server warns about it at startup. Production targets are always `tls://`.
-  - No payload logging at any level. Logs carry only metadata and byte counts.
+  - No payload logging at any level. Logs carry only metadata and byte counts. `DEBUG_CONNECTION` shows host bytes in the session owner's own browser only, never in a log.
   - Enforce the Origin allowlist. Publish containers on `127.0.0.1` only when running locally.
 - **Credentials and business data.** Sign-on passwords travel inside the data stream, so they are unencrypted on the network for `tcp://` targets.
   - Recordings of real sessions must blank nondisplay input fields.
