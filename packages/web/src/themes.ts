@@ -1,33 +1,21 @@
-// Themes: a user's own colours on top of a look (Classic, GreenGlow or Night Shift), kept per
-// browser and per look, and saved to or loaded from a file to share. A theme only sets the
-// look's colour tokens (--term-*, --gh-*) on the terminal; the look's structure and what it
-// draws stay the same. Colours are #rrggbb only: a file can't carry anything else into the
-// page.
+// A user's own colours on top of a session's theme (palettes.ts) in light or dark, kept per
+// browser for that theme and appearance, and saved to or loaded from a file to share. They only
+// set the look's colour tokens (--term-*, --gh-*) on the terminal; the look's structure and what
+// it draws stay the same. Colours are #rrggbb only: a file can't carry anything else into the
+// page. A file's base is the look (Classic, GreenGlow for light, Night Shift for dark), so one
+// made for one theme loads onto another of the same kind.
 
 import { button, h } from './admin/dom.ts';
 import type { LookId } from './looks/look.ts';
 import { closeOnBackdrop } from './notice.ts';
+import { paint as paintColors } from './palettes.ts';
 import './themes.css';
 
-/** The colours a theme can set, in the order the dialog lists them. */
-export const THEME_TOKENS = [
-  { token: '--term-bg', label: 'Background' },
-  { token: '--term-green', label: 'Green (normal text)' },
-  { token: '--term-white', label: 'White (bright text)' },
-  { token: '--term-red', label: 'Red' },
-  { token: '--term-turquoise', label: 'Turquoise' },
-  { token: '--term-yellow', label: 'Yellow' },
-  { token: '--term-pink', label: 'Pink' },
-  { token: '--term-blue', label: 'Blue' },
-  { token: '--term-cursor', label: 'Cursor' },
-  { token: '--term-rule-line', label: 'Rule line' },
-  { token: '--term-status', label: 'Status line' },
-  { token: '--gh-field', label: 'Input box', decorated: true },
-  { token: '--gh-field-ink', label: 'Input box text', decorated: true },
-  { token: '--gh-focus', label: 'Highlight', decorated: true },
-] as const;
+import { THEME_TOKENS, type ThemeToken } from './palettes.ts';
 
-export type ThemeToken = (typeof THEME_TOKENS)[number]['token'];
+export { THEME_TOKENS };
+
+export type { ThemeToken };
 
 export interface Theme {
   name: string;
@@ -47,7 +35,23 @@ interface ThemeFile {
 
 const COLOR = /^#[0-9a-f]{6}$/i;
 const LOOK_IDS: readonly LookId[] = ['classic', 'greenglow', 'night-shift'];
-const KEY = (look: LookId) => `greenglow.theme.${look}`;
+
+/** What kind of session a file's colours are for, by its base look. */
+const KINDS: Record<LookId, string> = {
+  classic: 'Classic',
+  greenglow: 'a light theme',
+  'night-shift': 'a dark theme',
+};
+
+/**
+ * Where a user's own colours for a theme in a look are kept. Classic and Green keep the keys
+ * they had when they were looks of their own, so colours saved then still apply.
+ */
+export function ownColorsKey(theme: string, look: LookId): string {
+  return look === 'classic' || theme === 'green'
+    ? `greenglow.theme.${look}`
+    : `greenglow.theme.${theme}.${look}`;
+}
 
 /** A theme from untrusted JSON (a file or storage), or an error saying what is wrong. */
 export function parseTheme(text: string): Theme | string {
@@ -85,9 +89,13 @@ export function themeFile(theme: Theme): string {
   return JSON.stringify(file, null, 2) + '\n';
 }
 
-export function loadTheme(storage: Storage | undefined, look: LookId): Theme | undefined {
+export function loadTheme(
+  storage: Storage | undefined,
+  key: string,
+  look: LookId,
+): Theme | undefined {
   try {
-    const saved = storage?.getItem(KEY(look));
+    const saved = storage?.getItem(key);
     if (!saved) return undefined;
     const theme = parseTheme(saved);
     return typeof theme === 'string' || theme.base !== look ? undefined : theme;
@@ -98,23 +106,30 @@ export function loadTheme(storage: Storage | undefined, look: LookId): Theme | u
 
 export function saveTheme(
   storage: Storage | undefined,
-  look: LookId,
+  key: string,
   theme: Theme | undefined,
 ): void {
   try {
-    if (theme && Object.keys(theme.colors).length > 0)
-      storage?.setItem(KEY(look), themeFile(theme));
-    else storage?.removeItem(KEY(look));
+    if (theme && Object.keys(theme.colors).length > 0) storage?.setItem(key, themeFile(theme));
+    else storage?.removeItem(key);
   } catch {
     // Storage blocked or full: the theme still applies to this page.
   }
 }
 
-/** Sets a theme's colours on the terminal, clearing any set before. */
-export function applyTheme(terminal: HTMLElement, theme: Theme | undefined): void {
-  for (const { token } of THEME_TOKENS) terminal.style.removeProperty(token);
+/**
+ * Sets colours on a terminal, clearing any set before: the session theme's palette (`base`),
+ * then the user's own on top.
+ */
+export function applyTheme(
+  terminal: HTMLElement,
+  theme: Theme | undefined,
+  base: Readonly<Record<string, string>> = {},
+): void {
+  const colors: Record<string, string> = { ...base };
   for (const [token, value] of Object.entries(theme?.colors ?? {}))
-    if (COLOR.test(value)) terminal.style.setProperty(token, value);
+    if (COLOR.test(value)) colors[token] = value;
+  paintColors(terminal, colors);
 }
 
 /** A colour as #rrggbb, whatever CSS form it has (the look's own value, read from the page). */
@@ -136,17 +151,18 @@ function asHex(value: string): string {
 
 export interface ThemeDialogHost {
   terminal: HTMLElement;
+  /** The look, named for the session's theme (Orange, Night Shift...). */
   look: { id: LookId; name: string; decorated: boolean };
+  /** The theme's palette, which the user's colours go on top of. */
+  base: Readonly<Record<string, string>>;
   /** The theme changed (edited, reset or imported): keep it. */
   changed(theme: Theme | undefined): void;
-  /** An imported theme is for another look: switch to it first. */
-  switchLook(look: LookId): void;
   closed(): void;
 }
 
 /** Customize colours: the current look's colours, each editable, with Reset, Save and Load. */
 export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefined): void {
-  const { terminal, look } = host;
+  const { terminal, look, base } = host;
   let theme: Theme = current ?? { name: 'My theme', base: look.id, colors: {} };
   const status = h('p', { class: 'theme-status', role: 'status' });
   const name = h('input', {
@@ -163,7 +179,7 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
   const list = h('div', { class: 'theme-colors' });
 
   function paint(): void {
-    applyTheme(terminal, undefined);
+    applyTheme(terminal, undefined, base);
     const styles = getComputedStyle(terminal);
     const defaults = new Map(
       THEME_TOKENS.map(({ token }) => [
@@ -171,7 +187,7 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
         asHex(styles.getPropertyValue(token) || (token === '--term-rule-line' ? '#ff3b3b' : '')),
       ]),
     );
-    applyTheme(terminal, theme);
+    applyTheme(terminal, theme, base);
     list.replaceChildren(
       ...THEME_TOKENS.filter((t) => look.decorated || !('decorated' in t)).map(
         ({ token, label }) => {
@@ -183,7 +199,7 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
           });
           input.addEventListener('input', () => {
             theme = { ...theme, colors: { ...theme.colors, [token]: input.value.toLowerCase() } };
-            applyTheme(terminal, theme);
+            applyTheme(terminal, theme, base);
             host.changed(theme);
           });
           return h(
@@ -209,10 +225,11 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
         return;
       }
       if (loaded.base !== look.id) {
-        // The look changes, so the dialog opens again for it.
-        dialog.close();
-        host.switchLook(loaded.base);
-        host.changed(loaded);
+        status.textContent = `These colours are for ${KINDS[loaded.base]}, and this session isn’t. ${
+          loaded.base === 'classic'
+            ? 'Choose Classic for it first.'
+            : `Choose a theme other than Classic, in ${loaded.base === 'night-shift' ? 'dark' : 'light'}, first.`
+        }`;
         return;
       }
       theme = loaded;
@@ -238,12 +255,12 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
   );
   const load = button('Load from a file…', () => file.click(), 'theme-btn');
   const reset = button(
-    `Use ${look.name}’s colours`,
+    'Use the theme’s own colours',
     () => {
       theme = { ...theme, colors: {} };
       host.changed(undefined);
       paint();
-      status.textContent = `Back to ${look.name}’s own colours.`;
+      status.textContent = `Back to the theme’s own colours.`;
     },
     'theme-btn',
   );
@@ -254,7 +271,7 @@ export function openThemeDialog(host: ThemeDialogHost, current: Theme | undefine
     h('h2', { id: 'theme-title', text: `Customize ${look.name}` }),
     h('p', {
       class: 'theme-intro',
-      text: 'Your colours apply to this look in this browser. Save them to a file to use them elsewhere or share them.',
+      text: 'Your colours apply to this theme in this browser. Save them to a file to use them elsewhere or share them.',
     }),
     h('label', { class: 'theme-name-row' }, h('span', { text: 'Name' }), name),
     list,

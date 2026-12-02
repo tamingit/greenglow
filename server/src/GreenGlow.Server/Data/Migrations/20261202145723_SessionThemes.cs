@@ -36,6 +36,7 @@ namespace GreenGlow.Server.Data.Migrations
                     ScreenSize = table.Column<string>(type: "TEXT", nullable: false),
                     FontSize = table.Column<int>(type: "INTEGER", nullable: true),
                     LoginId = table.Column<Guid>(type: "TEXT", nullable: true),
+                    MacroId = table.Column<Guid>(type: "TEXT", nullable: true),
                     CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
                     UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false)
                 },

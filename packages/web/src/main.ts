@@ -5,10 +5,10 @@ import {
   type ScreenSnapshot,
 } from './protocol/index.ts';
 import { SOLO_MODIFIERS, mapKey } from './keymap.ts';
-import { LOOKS, loadLook, lookById, saveLook, type Look } from './looks/look.ts';
+import { lookById, type Look } from './looks/look.ts';
 import { Offline, type OfflineChoice } from './offline.ts';
 import { attachPointer } from './pointer.ts';
-import { Renderer, type RuleLine, type ScreenSize } from './renderer.ts';
+import { Renderer } from './renderer.ts';
 import { Selection, copyText } from './selection.ts';
 import { liveTable, readTable, toTsv } from './copytable.ts';
 import { lobby } from './lobby.ts';
@@ -39,7 +39,27 @@ import { MacroRecorder } from './recorder.ts';
 import { parseHodMacro, writeHodMacro } from './hodmacro.ts';
 import { playMacro, type PlayerHost } from './player.ts';
 import { UserFeed } from './userfeed.ts';
-import { applyTheme, loadTheme, openThemeDialog, saveTheme } from './themes.ts';
+import { loadTheme, openThemeDialog, ownColorsKey, saveTheme } from './themes.ts';
+import { AppearanceState, choiceIsStored, type AppearanceChoice } from './appearance.ts';
+import {
+  BUILT_IN,
+  CLASSIC,
+  GREEN,
+  paint as paintColors,
+  paletteOf,
+  type ThemeDef,
+} from './palettes.ts';
+import {
+  keepView,
+  keptView,
+  rememberDefaults,
+  sizeOf,
+  startingView,
+  type SessionView,
+} from './view.ts';
+import { listSaved, type SavedSession } from './saved.ts';
+import { openSessionOptions } from './sessionoptions.ts';
+import './sessionoptions.css';
 import { SoftKeyboard } from './softkeys.ts';
 import { showPcCommand } from './pccommand.ts';
 import './style.css';
@@ -64,6 +84,8 @@ interface TargetInfo {
   color?: string | null;
   /** The user's own colour for it, which wins. */
   myColor?: string | null;
+  /** The theme a new session on it starts in, or null for the page's default. */
+  theme?: string | null;
 }
 
 const fullscreenButton = element<HTMLButtonElement>('#fullscreen');
@@ -72,11 +94,8 @@ const menuTile = element<HTMLButtonElement>('#menu-tile');
 const menuTileLabel = element<HTMLElement>('#menu-tile-label');
 const tileLayoutGroup = element<HTMLElement>('#tile-layout');
 const workspace = element<HTMLElement>('.workspace');
-const lookGroup = element<HTMLElement>('#look');
-const ruleLineGroup = element<HTMLElement>('#rule-line');
-const screenSizeGroup = element<HTMLElement>('#screen-size');
-const fontSizeRow = element<HTMLElement>('#font-size-row');
-const fontSizeSelect = element<HTMLSelectElement>('#font-size');
+const appearanceGroup = element<HTMLElement>('#appearance');
+const menuOptions = element<HTMLButtonElement>('#menu-options');
 const menu = element<HTMLDetailsElement>('#bar-menu');
 const menuStatus = element<HTMLElement>('#menu-status');
 const menuStatusText = element<HTMLElement>('#menu-status-text');
@@ -118,8 +137,36 @@ function storage(): Storage | undefined {
   }
 }
 
-const look = loadLook(storage(), location.search);
-const renderer = new Renderer(terminal, stage, look);
+// `?look=` in the address tries a look without keeping it: Classic, or Green in light
+// (greenglow) or dark (night-shift), for every session.
+const asked = new URLSearchParams(location.search).get('look');
+const trialTheme =
+  asked === 'classic'
+    ? CLASSIC
+    : asked === 'greenglow' || asked === 'night-shift'
+      ? GREEN
+      : undefined;
+const trialAppearance =
+  asked === 'night-shift' ? 'dark' : asked === 'greenglow' ? 'light' : undefined;
+/** Light or dark for the whole app (appearance.ts). */
+const appearance = new AppearanceState(trialAppearance);
+/** The themes users may pick, as the server lists them; the built-in ones until then. */
+let themes: readonly ThemeDef[] = BUILT_IN;
+/**
+ * A new session's theme when its connection has none: Green for someone who had chosen the
+ * GreenGlow or Night Shift look in this browser before themes, else Classic.
+ */
+const fallbackTheme = ((): string => {
+  if (trialTheme) return trialTheme;
+  try {
+    const before = storage()?.getItem('greenglow.look');
+    return before === 'greenglow' || before === 'night-shift' ? GREEN : CLASSIC;
+  } catch {
+    return CLASSIC;
+  }
+})();
+const classicLook = lookById('classic') as Look;
+const renderer = new Renderer(terminal, stage, classicLook);
 const selection = new Selection({ show: (rect) => renderer.select(rect) });
 const softKeyboard = new SoftKeyboard({
   terminal,
@@ -142,8 +189,13 @@ const offline = new Offline(terminal, {
     if (targets.has(active.target)) void connect(active.target);
   },
   choose(name) {
+    active.saved = undefined;
+    active.startup = undefined;
     chooseTarget(name);
     void connect(name);
+  },
+  openSaved(id) {
+    openSaved(id);
   },
   disconnect() {
     active.confirming = false;
@@ -173,8 +225,12 @@ const strip = new TabStrip(element<HTMLElement>('#tab-strip'), {
     if (tab) closeTab(tab);
   },
   add: () => newSession(),
+  options(id) {
+    const tab = tabs.find((t) => t.id === id);
+    if (tab) sessionOptions(tab);
+  },
 });
-const tiles = new Tiles(workspace, stage, look, {
+const tiles = new Tiles(workspace, stage, classicLook, {
   select(id) {
     const tab = tabs.find((t) => t.id === id);
     if (tab) activate(tab);
@@ -236,6 +292,15 @@ interface Tab {
   screenWaiter: ((snapshot: ScreenSnapshot) => void) | undefined;
   /** When it was last the active tab, so the tiles show those used most recently. */
   usedAt: number;
+  /** How its session shows: theme, rule line and screen size (view.ts). */
+  view: SessionView;
+  /** The saved session it was opened from or saved as, if any. */
+  saved: SavedSession | undefined;
+  /**
+   * The macro its saved session plays once past the sign-on screen, until it plays. It plays on
+   * the active tab only, so a tab in the background plays it when it is next shown.
+   */
+  startup: { id: string; name: string } | undefined;
 }
 
 let nextTabId = 1;
@@ -264,6 +329,9 @@ function newTab(target: string): Tab {
     screenWaiter: undefined,
     rolled: undefined,
     usedAt: 0,
+    view: startingView(storage(), themeFor(target)),
+    saved: undefined,
+    startup: undefined,
   };
 }
 
@@ -287,11 +355,65 @@ function element<T extends Element>(selector: string): T {
   return found;
 }
 
-/** The page chrome follows the look: light for GreenGlow, dark for Night Shift. */
-function showLook(chosen: Look): void {
-  document.documentElement.dataset.look = chosen.id;
-  for (const input of lookGroup.querySelectorAll('input'))
-    input.checked = input.value === chosen.id;
+function themeById(id: string | null | undefined): ThemeDef | undefined {
+  return themes.find((theme) => theme.id === id);
+}
+
+/** A new session's theme on a system: the connection's, else the page's default. */
+function themeFor(target: string): string {
+  if (trialTheme) return trialTheme;
+  const given = targets.get(target)?.theme;
+  return given && themeById(given) ? given : fallbackTheme;
+}
+
+/** A tab as it shows: its theme's look and colours in the app's light or dark, and the user's own on top. */
+function shownOf(tab: Tab): {
+  look: Look;
+  base: Record<string, string>;
+  screen: Record<string, string>;
+  page: Record<string, string>;
+  key: string;
+} {
+  const theme = themeById(tab.view.theme) ?? themeById(fallbackTheme) ?? BUILT_IN[0];
+  const palette = paletteOf(theme, appearance.current);
+  const key = ownColorsKey(theme.id, palette.look);
+  const screen = { ...palette.screen };
+  for (const [token, value] of Object.entries(
+    loadTheme(storage(), key, palette.look)?.colors ?? {},
+  ))
+    screen[token] = value;
+  return {
+    look: lookById(palette.look) ?? classicLook,
+    base: palette.screen,
+    screen,
+    page: palette.page,
+    key,
+  };
+}
+
+/** Shows the active tab's view: its look, its colours on the screen and the page, its rule line and size. */
+function applyView(): void {
+  const shown = shownOf(active);
+  renderer.setLook(shown.look);
+  paintColors(terminal, shown.screen);
+  paintColors(document.documentElement, shown.page);
+  renderer.setRuleLine(active.view.ruleLine);
+  renderer.setSize(sizeOf(active.view));
+  showTiles();
+}
+
+/** A tab's view changed: kept for its session and as the next new session's start, and shown. */
+function setView(tab: Tab, view: SessionView): void {
+  tab.view = view;
+  rememberDefaults(storage(), view);
+  if (tab.session?.id) keepView(storage(), tab.session.id, view);
+  if (tab === active) applyView();
+  else showTiles();
+}
+
+/** Before a tab's session opens, its theme follows the system chosen, unless the user picked one. */
+function followTheme(tab: Tab): void {
+  if (!tab.view.themeChosen) tab.view = { ...tab.view, theme: themeFor(tab.target) };
 }
 
 /** A new tab's status: not connected, or why it can't be. */
@@ -468,11 +590,17 @@ function showTabs(): void {
 /** The tiles, when on: the tabs used most recently, the active one holding the terminal. */
 function showTiles(): void {
   tiles.show(
-    tabs.map((tab) => ({
-      ...tabView(tab),
-      connected: tab.connected,
-      screen: tab.session?.screen,
-    })),
+    tabs.map((tab) => {
+      const shown = shownOf(tab);
+      return {
+        ...tabView(tab),
+        connected: tab.connected,
+        screen: tab.session?.screen,
+        look: shown.look,
+        colors: shown.screen,
+        size: sizeOf(tab.view),
+      };
+    }),
     active.id,
     [...tabs].sort((a, b) => b.usedAt - a.usedAt).map((tab) => tab.id),
   );
@@ -537,6 +665,15 @@ function showOffline(): void {
       color: colorOf(target),
     })),
     chosen: active.target,
+    saved: savedSessions
+      .filter((s) => targets.has(s.connection))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        system: labelOf(s.connection),
+        user: s.ibmUser,
+        swatch: themeById(s.theme ?? themeFor(s.connection))?.color ?? null,
+      })),
   });
 }
 
@@ -655,10 +792,12 @@ function listener(tab: Tab, label: string, target = label): SessionListener {
     screen(snapshot, title, signedOn) {
       if (!current()) return;
       const signedOff = tab.signedOn && !signedOn;
+      const signedIn = !tab.signedOn && signedOn;
       tab.signedOn = signedOn;
       show(tab, snapshot, title);
       tab.screenWaiter?.(snapshot);
       if (signedOff) closeSignedOff(tab, label);
+      if (signedIn) playStartup(tab);
     },
     event(event) {
       if (!current()) return;
@@ -757,7 +896,16 @@ async function loadUser(): Promise<void> {
     isAdmin: boolean;
     maxFrontends: number;
     demo?: boolean;
+    appearance?: AppearanceChoice | null;
   };
+  // The user's light or dark, wherever they chose it. Before they had chosen one, the look this
+  // browser had (Night Shift was dark) becomes their choice.
+  if (!trialAppearance) {
+    if (me.appearance) appearance.set(me.appearance);
+    else if (!choiceIsStored() && appearance.choice !== 'system')
+      void saveAppearance(appearance.choice);
+    else appearance.set('system');
+  }
   maxFrontends = me.maxFrontends;
   demo = me.demo === true;
   element<HTMLElement>('#menu-admin').hidden = !me.isAdmin || demo;
@@ -787,12 +935,52 @@ async function loadTargets(): Promise<void> {
   targetsLoaded = true;
   for (const tab of tabs) {
     if (!targets.has(tab.target)) tab.target = defaultTarget();
-    if (!tab.session) tab.status = idleStatus();
+    if (!tab.session) {
+      tab.status = idleStatus();
+      followTheme(tab);
+    }
   }
+  applyView();
   paintBar();
   showTabs();
   showOffline();
   followPrinter();
+}
+
+/** The themes users may pick; a tab in one that is gone shows in its connection's. */
+async function loadThemes(): Promise<void> {
+  const response = await fetch('api/themes');
+  if (!response.ok) return;
+  themes = ((await response.json()) as { themes: ThemeDef[] }).themes;
+  for (const tab of tabs)
+    if (!themeById(tab.view.theme))
+      tab.view = { ...tab.view, theme: themeFor(tab.target), themeChosen: false };
+  applyView();
+}
+
+/** The user's saved sessions, offered on the card. */
+let savedSessions: SavedSession[] = [];
+
+async function refreshSaved(): Promise<void> {
+  try {
+    savedSessions = await listSaved();
+  } catch {
+    // Offline: the card offers the systems alone until the list loads.
+    return;
+  }
+  if (!active.connected) showOffline();
+}
+
+/** Light or dark for the whole app: here at once, and kept for the user on the server. */
+async function saveAppearance(choice: AppearanceChoice): Promise<void> {
+  appearance.set(choice);
+  const response = await fetch('api/me/appearance', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ appearance: choice === 'system' ? null : choice }),
+  }).catch(() => undefined);
+  if (response && !response.ok)
+    setStatus(`Could not keep light or dark (${response.status}).`, 'warn');
 }
 
 /** A new tab's system: the one this browser connected to last, else the first. */
@@ -828,6 +1016,8 @@ function saveTarget(target: string): void {
 /** The active tab's system, chosen in the bar or on the card before it connects. */
 function chooseTarget(name: string): void {
   active.target = name;
+  followTheme(active);
+  applyView();
   showSecurity();
   showTabs();
   showOffline();
@@ -846,22 +1036,43 @@ const REFUSED_TITLE: Record<string, string> = {
  * Opens a session on the server in `tab`, which picks the device name: one kept for the user's
  * reconnect, else the next free one, or a spare after a device-in-use when `spare` is set.
  */
-async function connect(target: string, spare = false, tab = active): Promise<void> {
+async function connect(
+  target: string,
+  spare = false,
+  tab = active,
+  login?: { id: string; ibmUser: string | null },
+): Promise<void> {
   tab.inUse = undefined;
   if (tab === active) paintInUse();
   tab.target = target;
+  followTheme(tab);
+  if (tab === active) applyView();
   // A tile on the card connects at once: the Printer panel moves to that system with it.
   if (tab === active) followPrinter();
   saveTarget(target);
   let info;
+  let unsigned: string | undefined;
   try {
-    info = await openSession(target, spare);
+    try {
+      info = await openSession(target, spare, login?.id);
+    } catch (error) {
+      // A saved login that can't sign on (its password isn't kept, or it is gone): the sign-on
+      // screen, as without one.
+      if (!login || !(error instanceof SessionRefused)) throw error;
+      if (error.code !== 'password-needed' && error.code !== 'unknown-login') throw error;
+      unsigned =
+        error.code === 'password-needed'
+          ? `Sign on as ${login.ibmUser ?? 'the saved user'} at the sign-on screen: its password isn’t kept.`
+          : 'The saved login isn’t there any more: sign on at the sign-on screen.';
+      info = await openSession(target, spare);
+    }
   } catch (error) {
     if (!(error instanceof SessionRefused)) throw error;
     // A popup, not the status line, where it was easily missed.
     showNotice(REFUSED_TITLE[error.code] ?? 'Can’t open a session', error.message, focusScreen);
     return;
   }
+  keepView(storage(), info.id, tab.view);
   tab.session?.close();
   tab.log = [];
   if (tab === active) paintLog();
@@ -880,7 +1091,50 @@ async function connect(target: string, spare = false, tab = active): Promise<voi
     'busy',
     tab,
   );
+  if (unsigned) {
+    logLine(unsigned, tab);
+    tab.joined = `${labelOf(target)}: ${unsigned}`;
+  }
   if (tab === active) focusScreen();
+}
+
+/**
+ * A saved session's macro, once its tab is past the sign-on screen: the user asked for it when
+ * they saved the session, so it plays as if they had pressed ▶ (Esc stops it). Only on the active
+ * tab, and once.
+ */
+function playStartup(tab: Tab): void {
+  if (!tab.startup || tab !== active || !tab.signedOn || playing) return;
+  const macro = tab.startup;
+  tab.startup = undefined;
+  void playById(macro);
+}
+
+/**
+ * Opens a saved session in a tab: its system, how it shows, its saved login and its macro to play
+ * after sign-on, if any.
+ */
+function openSaved(id: string, tab = active): void {
+  const saved = savedSessions.find((s) => s.id === id);
+  if (!saved || !targets.has(saved.connection)) return;
+  tab.saved = saved;
+  tab.startup =
+    saved.macro && saved.macroName ? { id: saved.macro, name: saved.macroName } : undefined;
+  tab.target = saved.connection;
+  const theme = saved.theme && themeById(saved.theme) ? saved.theme : undefined;
+  tab.view = {
+    theme: theme ?? themeFor(saved.connection),
+    themeChosen: theme !== undefined,
+    ruleLine: saved.ruleLine,
+    screen: saved.screenSize,
+    fontSize: saved.fontSize ?? tab.view.fontSize,
+  };
+  void connect(
+    saved.connection,
+    false,
+    tab,
+    saved.login ? { id: saved.login, ibmUser: saved.ibmUser } : undefined,
+  );
 }
 
 /**
@@ -891,7 +1145,15 @@ function join(info: SessionInfo, tab = active, takeOver = false): void {
   tab.inUse = undefined;
   tab.session?.close();
   tab.log = [];
+  // A session joined is already running: nothing plays on it.
+  tab.startup = undefined;
   if (targets.has(info.target)) tab.target = info.target;
+  // Shown as it was in this browser, else in its system's theme.
+  const kept = keptView(storage(), info.id);
+  if (kept) tab.view = kept;
+  else followTheme(tab);
+  keepView(storage(), info.id, tab.view);
+  if (tab === active) applyView();
   tab.session = new RemoteSession(
     info.id,
     listener(tab, info.label, info.target),
@@ -1282,6 +1544,8 @@ async function playById(info: { id: string; name: string }): Promise<void> {
   } finally {
     playing = undefined;
   }
+  // A saved session's macro that waited for this one.
+  playStartup(active);
   const skipped = result.skipped.length
     ? ` It skipped what ${brandShortName()} doesn’t play yet: ${result.skipped.join(', ')}.`
     : '';
@@ -1871,7 +2135,8 @@ function newSession(): void {
     return;
   }
   activate(tab);
-  if (targets.size === 1) void connectUnlessOpenElsewhere(tab);
+  // With saved sessions to choose from, the card offers them first.
+  if (targets.size === 1 && savedSessions.length === 0) void connectUnlessOpenElsewhere(tab);
 }
 
 /**
@@ -1894,6 +2159,7 @@ function activate(tab: Tab, focus = true): void {
     active = tab;
     selection.clear();
     paintLog();
+    applyView();
     showScreen();
   }
   paintBar();
@@ -1902,13 +2168,15 @@ function activate(tab: Tab, focus = true): void {
   if (focus) focusScreen();
   // After the focus: a card that comes up with a choice puts the focus on it.
   showOffline();
+  playStartup(tab);
 }
 
 // Alt+1 to Alt+9 and Alt+0 go to the first ten tabs; Alt+N opens a new one; Alt+T tiles the tabs
 // or shows one again; Alt+J joins the
 // newest session offered as shared with the user; Alt+K, Alt+S, Alt+M and Alt+P pull out or
 // push back the Keys, Share, Macros and Printer output panels;
-// Alt+C copies the table on the screen, every page of it, and Alt+Shift+C only this page.
+// Alt+C copies the table on the screen, every page of it, and Alt+Shift+C only this page;
+// Alt+O opens the active tab's Session options.
 // None of them is a 5250 key, and they work from the screen, the card or the bar alike.
 window.addEventListener(
   'keydown',
@@ -1967,6 +2235,10 @@ window.addEventListener(
       event.preventDefault();
       event.stopPropagation();
       toggleSide('files');
+    } else if (event.code === 'KeyO') {
+      event.preventDefault();
+      event.stopPropagation();
+      sessionOptions();
     }
   },
   true,
@@ -1978,172 +2250,93 @@ function minutes(n: number): string {
 
 myColor.addEventListener('change', () => void saveColor(myColor.value));
 colorReset.addEventListener('click', () => void saveColor(null));
-for (const option of LOOKS) {
+
+// Light or dark for the whole app, in the menu (and in Session options).
+const APPEARANCES: { id: AppearanceChoice; name: string; title: string }[] = [
+  { id: 'light', name: 'Light', title: 'Light, whatever the system says' },
+  { id: 'dark', name: 'Dark', title: 'Dark, whatever the system says' },
+  { id: 'system', name: 'Auto', title: 'Light or dark as the system is' },
+];
+for (const option of APPEARANCES) {
   const input = document.createElement('input');
   input.type = 'radio';
-  input.name = 'look';
-  input.id = `look-${option.id}`;
+  input.name = 'appearance';
+  input.id = `appearance-${option.id}`;
   input.value = option.id;
   const label = document.createElement('label');
   label.htmlFor = input.id;
   label.textContent = option.name;
-  lookGroup.append(input, label);
+  label.title = option.title;
+  appearanceGroup.append(input, label);
 }
-showLook(look);
-/** The look showing now, with the user's own colours for it (themes.ts). */
-let currentLook = look;
-/** The user's colours, on the terminal and on the other tiles' screens. */
-function showTheme(theme: ReturnType<typeof loadTheme>): void {
-  applyTheme(terminal, theme);
-  tiles.setTheme(theme);
+function showAppearance(): void {
+  for (const input of appearanceGroup.querySelectorAll('input'))
+    input.checked = input.value === appearance.choice;
 }
-showTheme(loadTheme(storage(), look.id));
-function chooseLook(chosen: Look): void {
-  currentLook = chosen;
-  renderer.setLook(chosen);
-  tiles.setLook(chosen);
-  saveLook(storage(), chosen);
-  showLook(chosen);
-  showTheme(loadTheme(storage(), chosen.id));
-}
-lookGroup.addEventListener('change', (event) => {
-  const chosen = lookById((event.target as HTMLInputElement).value);
-  if (chosen) chooseLook(chosen);
+appearanceGroup.addEventListener('change', (event) => {
+  const chosen = APPEARANCES.find((a) => a.id === (event.target as HTMLInputElement).value);
+  if (chosen) void saveAppearance(chosen.id);
 });
+// A change of light or dark (chosen, or the system's) repaints every session in its palette.
+appearance.onChange(() => {
+  showAppearance();
+  applyView();
+});
+showAppearance();
 
-/** Customize colours: the dialog for the look showing; a theme loaded for another switches to it. */
+/** Customize colours: the user's own colours on the active session's theme, in this light or dark. */
 function customizeColours(): void {
   menu.open = false;
-  const shown = currentLook;
+  const tab = active;
+  const shown = shownOf(tab);
+  const theme = themeById(tab.view.theme);
+  const name =
+    shown.look.id === 'classic'
+      ? 'Classic'
+      : `${theme?.name ?? 'Green'} (${appearance.current === 'dark' ? 'dark' : 'light'})`;
   openThemeDialog(
     {
       terminal,
-      look: { id: shown.id, name: shown.name, decorated: shown.decorate !== undefined },
-      changed: (theme) => {
-        const id = theme?.base ?? shown.id;
-        saveTheme(storage(), id, theme);
-        if (id === currentLook.id) showTheme(theme);
+      look: { id: shown.look.id, name, decorated: shown.look.decorate !== undefined },
+      base: shown.base,
+      changed: (colors) => {
+        saveTheme(storage(), shown.key, colors);
+        showTiles();
       },
-      switchLook: (id) => {
-        const next = lookById(id);
-        if (!next) return;
-        chooseLook(next);
-        // Open again, now for the theme's own look.
-        setTimeout(customizeColours);
+      closed: () => {
+        applyView();
+        focusScreen();
       },
-      closed: focusScreen,
     },
-    loadTheme(storage(), shown.id),
+    loadTheme(storage(), shown.key, shown.look.id),
   );
 }
-element<HTMLButtonElement>('#menu-theme').addEventListener('click', customizeColours);
 
-// The rule line through the cursor (ACS's crosshair), kept per browser.
-const RULE_LINE_KEY = 'greenglow.rule-line';
-const RULE_LINES: { id: RuleLine; name: string }[] = [
-  { id: 'off', name: 'Off' },
-  { id: 'crosshair', name: 'Crosshair' },
-  { id: 'horizontal', name: 'Row' },
-  { id: 'vertical', name: 'Column' },
-];
-let ruleLine: RuleLine = 'off';
-try {
-  const saved = storage()?.getItem(RULE_LINE_KEY);
-  ruleLine = RULE_LINES.find((r) => r.id === saved)?.id ?? 'off';
-} catch {
-  // Storage blocked: no rule line.
+/** Session options for a tab (Alt+O, the menu, or a right-click on its tab). */
+function sessionOptions(tab = active): void {
+  menu.open = false;
+  if (tab !== active) activate(tab, false);
+  openSessionOptions({
+    title: tabView(tab).title,
+    system: tab.target ? labelOf(tab.target) : 'No system chosen',
+    connection: tab.target,
+    themes,
+    view: tab.view,
+    appearance: appearance.choice,
+    saved: tab.saved,
+    logins: !demo,
+    change: (view) => setView(tab, view),
+    setAppearance: (choice) => void saveAppearance(choice),
+    customize: customizeColours,
+    savedChanged: (saved) => {
+      tab.saved = saved;
+      void refreshSaved();
+    },
+    closed: focusScreen,
+  });
 }
-for (const option of RULE_LINES) {
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = 'rule-line';
-  input.id = `rule-line-${option.id}`;
-  input.value = option.id;
-  input.checked = option.id === ruleLine;
-  const label = document.createElement('label');
-  label.htmlFor = input.id;
-  label.textContent = option.name;
-  ruleLineGroup.append(input, label);
-}
-renderer.setRuleLine(ruleLine);
-ruleLineGroup.addEventListener('change', (event) => {
-  const chosen = RULE_LINES.find((r) => r.id === (event.target as HTMLInputElement).value);
-  if (!chosen) return;
-  renderer.setRuleLine(chosen.id);
-  try {
-    storage()?.setItem(RULE_LINE_KEY, chosen.id);
-  } catch {
-    // Storage blocked or full: the choice still applies to this page.
-  }
-});
+menuOptions.addEventListener('click', () => sessionOptions());
 
-// The screen's size, kept per browser: scaled to fit, stretched to fill, or a fixed font
-// size (and that size, kept for when Fixed is chosen again).
-const SCREEN_SIZE_KEY = 'greenglow.screen-size';
-const FONT_SIZE_KEY = 'greenglow.font-size';
-const SCREEN_SIZES: { id: ScreenSize['mode']; name: string }[] = [
-  { id: 'scale', name: 'Scale' },
-  { id: 'stretch', name: 'Stretch' },
-  { id: 'fixed', name: 'Fixed' },
-];
-const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 32];
-let screenMode: ScreenSize['mode'] = 'scale';
-let fontSize = 16;
-try {
-  const saved = storage()?.getItem(SCREEN_SIZE_KEY);
-  screenMode = SCREEN_SIZES.find((s) => s.id === saved)?.id ?? 'scale';
-  const savedFont = Number(storage()?.getItem(FONT_SIZE_KEY));
-  if (FONT_SIZES.includes(savedFont)) fontSize = savedFont;
-} catch {
-  // Storage blocked: scaled to fit.
-}
-for (const option of SCREEN_SIZES) {
-  const input = document.createElement('input');
-  input.type = 'radio';
-  input.name = 'screen-size';
-  input.id = `screen-size-${option.id}`;
-  input.value = option.id;
-  input.checked = option.id === screenMode;
-  const label = document.createElement('label');
-  label.htmlFor = input.id;
-  label.textContent = option.name;
-  screenSizeGroup.append(input, label);
-}
-for (const size of FONT_SIZES) {
-  const option = document.createElement('option');
-  option.value = String(size);
-  option.textContent = `${size} px`;
-  option.selected = size === fontSize;
-  fontSizeSelect.append(option);
-}
-function applyScreenSize(): void {
-  fontSizeRow.hidden = screenMode !== 'fixed';
-  const size: ScreenSize =
-    screenMode === 'fixed' ? { mode: 'fixed', fontSize } : { mode: screenMode };
-  renderer.setSize(size);
-  tiles.setSize(size);
-}
-applyScreenSize();
-screenSizeGroup.addEventListener('change', (event) => {
-  const chosen = SCREEN_SIZES.find((s) => s.id === (event.target as HTMLInputElement).value);
-  if (!chosen) return;
-  screenMode = chosen.id;
-  applyScreenSize();
-  try {
-    storage()?.setItem(SCREEN_SIZE_KEY, chosen.id);
-  } catch {
-    // Storage blocked or full: the choice still applies to this page.
-  }
-});
-fontSizeSelect.addEventListener('change', () => {
-  fontSize = Number(fontSizeSelect.value);
-  applyScreenSize();
-  try {
-    storage()?.setItem(FONT_SIZE_KEY, String(fontSize));
-  } catch {
-    // Storage blocked or full: the choice still applies to this page.
-  }
-});
 async function fullScreen(): Promise<void> {
   menu.open = false;
   // Tiled, every tile goes full screen; else the terminal alone.
@@ -2156,7 +2349,7 @@ async function fullScreen(): Promise<void> {
 }
 fullscreenButton.addEventListener('click', () => void fullScreen());
 
-// Tiles: the tabs side by side, up to 3 wide and 2 tall (tiles.ts). On or off, and the layout,
+// Tiles: the tabs side by side, up to 3 wide and 3 tall (tiles.ts). On or off, and the layout,
 // kept per browser.
 const TILES_KEY = 'greenglow.tiles';
 const TILE_LAYOUT_KEY = 'greenglow.tile-layout';
@@ -2288,7 +2481,9 @@ async function openShareLink(): Promise<void> {
 }
 
 loadUser()
+  .then(() => loadThemes().catch(() => undefined))
   .then(loadTargets)
+  .then(() => refreshSaved())
   .then(() => {
     userFeed.start();
     // The macros' key combinations work from the start, panel open or not.

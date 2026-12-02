@@ -1,6 +1,6 @@
 // Connections: the IBM i systems users may connect to, each with its own per-user session
-// limit and the Entra ID users and groups allowed to use it. A connection with no access
-// listed is open to administrators only.
+// limit, the theme a new session on it starts in, and the Entra ID users and groups allowed to
+// use it. A connection with no access listed is open to administrators only.
 
 import { api, type DirectoryEntry } from './api.ts';
 import { certificateSection, type Trust } from './certificate.ts';
@@ -26,6 +26,8 @@ interface Connection {
   sortOrder: number;
   /** #rrggbb, or none. */
   color: string | null;
+  /** The theme a new session starts in, or null for the page's default. */
+  theme: string | null;
   /** tls://: whether its certificate is checked, by the server's CA or its own. */
   verified: boolean;
   /** The CA trusted for this connection alone, if any. */
@@ -43,12 +45,21 @@ interface Fields {
   enabled: boolean;
   /** #rrggbb, or empty for none. */
   color: string;
+  /** A theme's ID, or empty for the page's default. */
+  theme: string;
+}
+
+/** A theme an administrator may give a connection (themes.ts lists them all). */
+export interface ThemeChoice {
+  id: string;
+  name: string;
+  hidden: boolean;
 }
 
 /** What the colour picker starts on before a connection has a colour. */
 const NEW_COLOR = '#2f7d4f';
 
-function fields(values: Partial<Connection>, prefix: string) {
+function fields(values: Partial<Connection>, prefix: string, themes: readonly ThemeChoice[]) {
   const label = h('input', {
     class: 'admin-input',
     id: `${prefix}-label`,
@@ -94,6 +105,14 @@ function fields(values: Partial<Connection>, prefix: string) {
     disabled: !values.color,
   });
   hasColor.addEventListener('change', () => (color.disabled = !hasColor.checked));
+  const theme = h(
+    'select',
+    { class: 'admin-input', id: `${prefix}-theme` },
+    h('option', { value: '', text: 'The page’s default' }),
+    ...themes
+      .filter((t) => !t.hidden || t.id === values.theme)
+      .map((t) => h('option', { value: t.id, text: t.name, selected: t.id === values.theme })),
+  );
   const row = h(
     'div',
     { class: 'admin-row' },
@@ -114,6 +133,15 @@ function fields(values: Partial<Connection>, prefix: string) {
       { class: 'admin-field' },
       h('label', { for: max.id, class: 'admin-label', text: 'Sessions per user' }),
       max,
+    ),
+    h(
+      'div',
+      {
+        class: 'admin-field',
+        title: 'The theme a new session on it starts in. Users may pick another for a session.',
+      },
+      h('label', { for: theme.id, class: 'admin-label', text: 'Theme' }),
+      theme,
     ),
     h('label', { class: 'admin-check' }, enabled, 'Enabled'),
     h(
@@ -144,6 +172,7 @@ function fields(values: Partial<Connection>, prefix: string) {
       isTest: isTest.checked,
       enabled: enabled.checked,
       color: hasColor.checked ? color.value : '',
+      theme: theme.value,
     }),
   };
 }
@@ -159,6 +188,7 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
   const list = h('div', { class: 'admin-panel' });
   /** Whether the server has a CA of its own, which checks every tls:// certificate. */
   let serverCa = true;
+  let themes: ThemeChoice[] = [];
 
   async function load(): Promise<void> {
     const { connections, certificatesVerified } = await api<{
@@ -166,6 +196,7 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
       certificatesVerified: boolean;
     }>('GET', 'api/admin/connections');
     serverCa = certificatesVerified;
+    themes = (await api<{ themes: ThemeChoice[] }>('GET', 'api/admin/themes')).themes;
     list.replaceChildren(...connections.map(card), addCard());
   }
 
@@ -180,7 +211,7 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
   }
 
   function card(connection: Connection): HTMLElement {
-    const form = fields(connection, `c${connection.id}`);
+    const form = fields(connection, `c${connection.id}`, themes);
     const chips = h(
       'ul',
       { class: 'admin-chips', 'aria-label': `Who may use ${connection.label}` },
@@ -318,7 +349,7 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
       pattern: '[a-z][a-z0-9-]{0,31}',
       spellcheck: 'false',
     });
-    const form = fields({}, 'new');
+    const form = fields({}, 'new', themes);
     return h(
       'section',
       { class: 'admin-card', 'aria-label': 'Add a connection' },

@@ -30,34 +30,36 @@
   font-family: system-ui, sans-serif;
 }
 
+/* Light or dark for the whole app: the user's choice, which appearance.ts sets on the root
+   (data-appearance), else the system's. Dark dims the bar. A session's theme tints the page
+   around it (palettes.ts sets --page-* on the root); Classic leaves these. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-appearance='light']) {
+    color-scheme: dark;
     --page-bg: #141712;
     --page-fg: #e3e8dd;
     --page-muted: #9aa592;
     --page-panel: #1c2019;
     --page-border: #333a2e;
+    --bar-bg: #12301c;
+    --bar-edge: #0a1f11;
+    --bar-panel: #10291a;
+    --bar-primary: #6fcf8a;
+    --bar-primary-hover: #86dba0;
   }
 }
 
-/* GreenGlow and Night Shift set the page's light or dark chrome; Classic follows the
-   system setting. */
-:root[data-look='greenglow'] {
+:root[data-appearance='light'] {
   color-scheme: light;
-  --page-bg: #cddbca;
-  --page-fg: #15201a;
-  --page-muted: #4a5a50;
-  --page-panel: #e6eee3;
-  --page-border: #b5c6b3;
 }
 
-:root[data-look='night-shift'] {
+:root[data-appearance='dark'] {
   color-scheme: dark;
-  --page-bg: #0e1310;
-  --page-fg: #e3eae5;
-  --page-muted: #97a89e;
-  --page-panel: #151c18;
-  --page-border: #2a352f;
+  --page-bg: #141712;
+  --page-fg: #e3e8dd;
+  --page-muted: #9aa592;
+  --page-panel: #1c2019;
+  --page-border: #333a2e;
   --bar-bg: #12301c;
   --bar-edge: #0a1f11;
   --bar-panel: #10291a;
@@ -660,4 +662,12 @@ a.bar-menu-item {
   color: var(--page-muted);
   font-family: inherit;
   font-size: 0.8em;
+}
+
+/* A menu item's shortcut, at its end. */
+.bar-menu-key {
+  margin-left: auto;
+  color: var(--bar-muted);
+  font: inherit;
+  font-size: 0.75rem;
 }

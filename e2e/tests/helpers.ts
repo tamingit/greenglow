@@ -1,7 +1,7 @@
 // Shared steps for the browser tests. Users sign in through the dev login (the server runs
 // with Auth__DevLogin in the Testing environment); Entra ID itself is not exercised here.
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The initial administrator, from Entra__InitialAdminUpn in the e2e server. */
 export const ADMIN = 'admin@example.com';
@@ -43,6 +43,15 @@ export async function connect(page: Page, label: string): Promise<void> {
     .click();
   await expect(card).toBeHidden();
   await expectScreen(page, /Sign On|User/);
+}
+
+/** Opens the active tab's Session options from the menu; Done or Esc closes it. */
+export async function sessionOptions(page: Page): Promise<Locator> {
+  await page.click('.bar-menu summary');
+  await page.getByRole('button', { name: /^Session options/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Session options' });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** Disconnects the active tab, from the menu. */

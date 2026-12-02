@@ -1,7 +1,8 @@
 // The overlay on the terminal while no session shows a screen: Disconnected, with a way to
 // connect, or Connecting while a new session waits for its first screen. A user who may use
 // more than one system chooses one here from a tile per system; with one, a button connects
-// to it. It also asks before Disconnect drops a signed-on session. The screen stays under it, blurred; before
+// to it. The user's saved sessions are offered under the systems, to open one as it was saved.
+// It also asks before Disconnect drops a signed-on session. The screen stays under it, blurred; before
 // there has been one, a faint sign-on silhouette stands in. It is page chrome, not host
 // data, and its events stop here, so the terminal's key and mouse handling never sees them.
 
@@ -17,6 +18,18 @@ export interface OfflineChoice {
   color?: string;
 }
 
+/** A session the user saved, offered on the Disconnected card. */
+export interface OfflineSaved {
+  id: string;
+  name: string;
+  /** Its system's label. */
+  system: string;
+  /** The IBM i user it signs on as, if it has a saved login. */
+  user: string | null;
+  /** Its theme's base colour; null for Classic. */
+  swatch: string | null;
+}
+
 export type OfflineView =
   | {
       state: 'disconnected';
@@ -30,6 +43,8 @@ export type OfflineView =
       choices: readonly OfflineChoice[];
       /** The system chosen last, which the tiles mark and focus. */
       chosen: string;
+      /** The user's saved sessions. */
+      saved: readonly OfflineSaved[];
     }
   | { state: 'connecting'; detail: string }
   | { state: 'confirm'; title: string; detail: string };
@@ -38,6 +53,8 @@ export interface OfflineActions {
   connect(): void;
   /** Connects to one of the choices. */
   choose(name: string): void;
+  /** Opens one of the saved sessions. */
+  openSaved(id: string): void;
   /** Confirmed: leave the session, which keeps running on the server for a while. */
   disconnect(): void;
   /** Confirmed: end the session on the server too. */
@@ -73,8 +90,10 @@ export class Offline {
   readonly #end: HTMLButtonElement;
   readonly #lobby: HTMLElement;
   readonly #choices: HTMLElement;
+  readonly #saved: HTMLElement;
   /** The choices the tiles show now, to rebuild them only when they change. */
   #shown = '';
+  #savedShown = '';
   readonly #actions: OfflineActions;
 
   /** `terminal` hosts the overlay. */
@@ -99,9 +118,21 @@ export class Offline {
     this.#choices.setAttribute('role', 'group');
     this.#choices.setAttribute('aria-label', 'Systems');
     this.#choices.hidden = true;
+    this.#saved = element('div', 'offline-saved');
+    this.#saved.setAttribute('role', 'group');
+    this.#saved.setAttribute('aria-label', 'Saved sessions');
+    this.#saved.hidden = true;
     this.#lobby = element('div', 'offline-lobby');
     this.#lobby.hidden = true;
-    card.append(icon(), this.#title, this.#detail, this.#choices, this.#lobby, buttons);
+    card.append(
+      icon(),
+      this.#title,
+      this.#detail,
+      this.#choices,
+      this.#saved,
+      this.#lobby,
+      buttons,
+    );
     this.#root.append(ghost(), card);
     for (const type of ['keydown', 'keyup', 'mousedown', 'mousemove', 'wheel'])
       this.#root.addEventListener(type, (event) => event.stopPropagation());
@@ -140,6 +171,9 @@ export class Offline {
     this.#action.hidden = view.state === 'connecting' || choosing;
     this.#choices.hidden = !choosing;
     this.#root.classList.toggle('with-choices', choosing);
+    const saved = view.state === 'disconnected' ? view.saved : [];
+    this.#setSaved(saved);
+    this.#saved.hidden = saved.length === 0;
     if (choosing)
       for (const tile of this.#tiles())
         tile.classList.toggle('chosen', tile.dataset.target === view.chosen);
@@ -188,6 +222,32 @@ export class Offline {
       }),
     );
     return true;
+  }
+
+  /** A row per saved session, if they changed: its name, its system and who it signs on as. */
+  #setSaved(saved: readonly OfflineSaved[]): void {
+    const key = JSON.stringify(saved);
+    if (key === this.#savedShown) return;
+    this.#savedShown = key;
+    const heading = element('p', 'offline-saved-heading');
+    heading.textContent = 'Saved sessions';
+    this.#saved.replaceChildren(
+      heading,
+      ...saved.map((s) => {
+        const row = button('offline-saved-item', '', () => this.#actions.openSaved(s.id));
+        row.dataset.saved = s.id;
+        const swatch = element('span', 'offline-saved-swatch');
+        swatch.setAttribute('aria-hidden', 'true');
+        if (s.swatch) swatch.style.setProperty('--swatch', s.swatch);
+        else swatch.dataset.classic = '';
+        const name = element('span', 'offline-saved-name');
+        name.textContent = s.name;
+        const detail = element('span', 'offline-saved-detail');
+        detail.textContent = s.user ? `${s.system} · ${s.user}` : s.system;
+        row.append(swatch, name, detail);
+        return row;
+      }),
+    );
   }
 
   #tiles(): HTMLButtonElement[] {

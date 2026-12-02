@@ -147,6 +147,46 @@ public sealed class SavedSessionTests
         Assert.Equal(JsonValueKind.Null, (await SavedAsync(pat)).Single().GetProperty("login").ValueKind);
     }
 
+    private static async Task<Guid> MacroAsync(HttpClient client, string name)
+    {
+        var response = await client.PostAsJsonAsync("/api/macros", new { name });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await BodyAsync(response)).GetProperty("macro").GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task AMacroToPlayAfterSignOnMustBeOneTheUserMayPlay()
+    {
+        using var factory = Factory();
+        var pat = await factory.SignedInClientAsync("pat@example.com");
+        var sam = await factory.SignedInClientAsync("sam@example.com");
+        var mine = await MacroAsync(pat, "Start of day");
+        var samsOwn = await MacroAsync(sam, "Sam only");
+        var shared = await MacroAsync(sam, "For Pat");
+        Assert.Equal(HttpStatusCode.Created,
+            (await sam.PostAsJsonAsync($"/api/macros/{shared}/shares", new { type = "user", upn = "pat@example.com" })).StatusCode);
+
+        var saved = await BodyAsync(await pat.PostAsJsonAsync("/api/saved-sessions",
+            new { name = "Morning", connection = "test", macro = mine.ToString() }));
+        Assert.Equal((mine, "Start of day"), (saved.GetProperty("macro").GetGuid(), saved.GetProperty("macroName").GetString()));
+        var id = saved.GetProperty("id").GetGuid();
+
+        // Someone else's macro only once it is shared with the user.
+        var refused = await pat.PutAsJsonAsync($"/api/saved-sessions/{id}", new { macro = samsOwn.ToString() });
+        Assert.Equal("macro", (await BodyAsync(refused)).GetProperty("error").GetString());
+        var changed = await BodyAsync(await pat.PutAsJsonAsync($"/api/saved-sessions/{id}", new { macro = shared.ToString() }));
+        Assert.Equal("For Pat", changed.GetProperty("macroName").GetString());
+
+        // No longer shared: the saved session plays nothing.
+        var shareId = JsonDocument.Parse(await sam.GetStringAsync($"/api/macros/{shared}/shares")).RootElement
+            .GetProperty("shares")[0].GetProperty("id").GetGuid();
+        await sam.DeleteAsync($"/api/macros/{shared}/shares/{shareId}");
+        Assert.Equal(JsonValueKind.Null, (await SavedAsync(pat)).Single().GetProperty("macro").ValueKind);
+
+        var cleared = await BodyAsync(await pat.PutAsJsonAsync($"/api/saved-sessions/{id}", new { macro = "" }));
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("macroName").ValueKind);
+    }
+
     [Fact]
     public async Task RemovingAConnectionOrAUserRemovesTheirSavedSessions()
     {

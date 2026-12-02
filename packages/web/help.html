@@ -89,7 +89,7 @@
             <h2>The screen and the top bar</h2>
             <figure>
               <img src="/help/signon.png" alt="GreenGlow showing the IBM i sign-on screen" />
-              <figcaption>A session on the sign-on screen, in the Classic look.</figcaption>
+              <figcaption>A session on the sign-on screen, in the Classic theme.</figcaption>
             </figure>
             <p>From left to right, the top bar holds:</p>
             <ul>
@@ -117,20 +117,13 @@
             <p>The menu holds:</p>
             <ul>
               <li>
-                <strong>Look</strong>: Classic, GreenGlow or Night Shift. See
-                <a href="#looks">Looks and colours</a>.
-              </li>
-              <li><strong>Customize colours…</strong></li>
-              <li>
-                <strong>Rule line</strong>: Off, Crosshair, Row or Column. A red line through the
-                cursor, as in ACS.
+                <strong>Light or dark</strong>: Light, Dark or Auto (as your computer is), for the
+                whole app and every session. It is kept for you, wherever you sign in.
               </li>
               <li>
-                <strong>Screen size</strong>: Scale, Stretch or Fixed. Scale makes the screen as big
-                as the window allows while keeping its shape. Stretch fills the window, widening or
-                narrowing the characters to do it. Fixed keeps the <strong>Font size</strong> you
-                choose under it; if the screen is then bigger than the window, scroll to see the
-                rest. With Scale or Stretch, the screen resizes to fit beside an open side panel.
+                <strong>Session options…</strong> (<kbd>Alt</kbd>+<kbd>O</kbd>): the theme, rule
+                line and screen size of the session showing, and saving it by name. See
+                <a href="#looks">Themes and session options</a>.
               </li>
               <li>
                 <strong>Colour for</strong> the system: your own colour for its tab, or
@@ -274,6 +267,10 @@
                   <td>Join the session just shared with you</td>
                 </tr>
                 <tr>
+                  <td><kbd>Alt</kbd>+<kbd>O</kbd></td>
+                  <td>Session options for the session showing</td>
+                </tr>
+                <tr>
                   <td>
                     <kbd>Alt</kbd>+<kbd>K</kbd>, <kbd>Alt</kbd>+<kbd>S</kbd>,
                     <kbd>Alt</kbd>+<kbd>M</kbd>, <kbd>Alt</kbd>+<kbd>P</kbd>, <kbd>Alt</kbd>+<kbd
@@ -367,22 +364,24 @@
               opens another; <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>0</kbd> switch
               between them. A tab's name is the title of its screen. Close a tab with its
               <strong>×</strong>, a middle-click, or <kbd>Delete</kbd>
-              while the tabs have the focus. How many sessions you may have on a system is set by
-              your administrator; the IBM i itself allows three per user, ACS included.
+              while the tabs have the focus. Right-click a tab for its
+              <a href="#looks">Session options</a>. How many sessions you may have on a system is
+              set by your administrator; the IBM i itself allows three per user, ACS included.
             </p>
             <h3>Tiles: several sessions at once</h3>
             <p>
               The <strong>Tile</strong> button in the top bar (or <kbd>Alt</kbd>+<kbd>T</kbd>, or
               <strong>Tile the sessions</strong> in the menu) shows your tabs side by side, up to 3
-              wide and 2 tall. Each tile is named and coloured like its tab, and every screen keeps
+              wide and 3 tall. Each tile is named and coloured like its tab, and every screen keeps
               updating. Your keys go to the outlined tile, the active tab: click another tile, or
               press <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>0</kbd>, to type there. Press
               Tile again to go back to one session.
             </p>
             <p>
-              <strong>Tile layout</strong> in the menu chooses the grid. <strong>Auto</strong> fits
-              your sessions to the window; 2×1, 1×2, 3×1, 2×2 and 3×2 are columns × rows. With more
-              tabs than tiles, the tabs you used most recently show. An empty tile has a
+              <strong>Tile layout</strong> in the menu chooses the grid. <strong>Auto</strong> picks
+              the grid for the number of sessions: one alone, two side by side, 3 or 4 as 2×2, 5 or
+              6 as 3×2, and 7 or more as 3×3. 2×1, 1×2, 3×1, 2×2, 3×2 and 3×3 are columns × rows.
+              With more tabs than tiles, the tabs you used most recently show. An empty tile has a
               <strong>New session</strong> button. Full screen while tiled shows all the tiles.
             </p>
             <h3>Sessions wait for you</h3>
@@ -729,28 +728,80 @@
           </section>
 
           <section id="looks">
-            <h2>Looks and colours</h2>
-            <p>Choose a look in the menu. Each browser remembers its own choice.</p>
-            <ul>
-              <li><strong>Classic</strong> looks like ACS. Nothing is added.</li>
-              <li>
-                <strong>GreenGlow</strong> keeps every screen as it is but draws it more clearly:
-                input fields as boxes, function keys as buttons you can click, lists as tables with
-                a <strong>More…</strong> button, windows as dialogs, and messages as banners. The
-                status line says what the field at the cursor takes, for example
-                <em>Numbers only · 10 positions · Required</em>.
-              </li>
-              <li><strong>Night Shift</strong> is the GreenGlow look on a dark background.</li>
-            </ul>
-            <figure>
-              <img src="/help/greenglow.png" alt="A list in the GreenGlow look" />
-              <figcaption>A list in the GreenGlow look.</figcaption>
-            </figure>
+            <h2>Themes and session options</h2>
             <p>
-              <strong>Customize colours…</strong> changes the colours of the look you're using, in
-              this browser. <strong>Save to a file</strong> keeps them, to load in another browser
-              or give to a colleague with <strong>Load from a file…</strong>.
-              <strong>Use the look's colours</strong> goes back.
+              Each session has its own <strong>Session options</strong>: open them with
+              <kbd>Alt</kbd>+<kbd>O</kbd>, <strong>Session options…</strong> in the menu, or a
+              right-click on the session's tab. Every change shows on the screen behind at once.
+            </p>
+            <figure class="help-narrow">
+              <img src="/help/options.png" alt="The Session options dialog" />
+              <figcaption>Session options.</figcaption>
+            </figure>
+            <ul>
+              <li>
+                <strong>Theme</strong>: <strong>Classic</strong> looks like ACS, with nothing added.
+                Every other theme (Green, Blue, Teal, Purple, Pink, Red, Orange, Gray, and any your
+                administrator added) keeps every screen as it is but draws it more clearly, in its
+                colour: input fields as boxes, function keys as buttons you can click, lists as
+                tables with a <strong>More…</strong> button, windows as dialogs, and messages as
+                banners. The status line says what the field at the cursor takes, for example
+                <em>Numbers only · 10 positions · Required</em>. A new session starts in the theme
+                your administrator gave its system.
+              </li>
+              <li>
+                <strong>Light or dark (every session)</strong>: each theme has a light and a dark
+                version. Green in dark is what used to be called Night Shift. This one choice is for
+                the whole app, as in the menu.
+              </li>
+              <li>
+                <strong>Rule line</strong>: Off, Crosshair, Row or Column. A red line through the
+                cursor, as in ACS.
+              </li>
+              <li>
+                <strong>Screen size</strong>: Scale, Stretch or Fixed. Scale makes the screen as big
+                as the window allows while keeping its shape. Stretch fills the window, widening or
+                narrowing the characters to do it. Fixed keeps the <strong>Font size</strong> you
+                choose; if the screen is then bigger than the window, scroll to see the rest. With
+                Scale or Stretch, the screen resizes to fit beside an open side panel.
+              </li>
+            </ul>
+            <p>
+              A session keeps its options while it runs, also after a reload. A new session starts
+              with the rule line and screen size you chose last.
+            </p>
+            <figure>
+              <img src="/help/greenglow.png" alt="A list in the Green theme" />
+              <figcaption>A list in the Green theme.</figcaption>
+            </figure>
+            <h3>Saved sessions</h3>
+            <p>
+              Under <strong>Save this session</strong>, give the session a name and press
+              <strong>Save</strong>. It keeps the system, the theme, the rule line and the screen
+              size. A new tab's card lists your saved sessions: click one to open it as you saved
+              it. Opened from a saved session, <strong>Save changes</strong> updates it,
+              <strong>Save as new</strong> keeps another, and
+              <strong>Remove saved session</strong> forgets it.
+            </p>
+            <p>
+              <strong>Sign on as</strong> picks one of your saved logins for the system, for an
+              account you share with others for one job. With its password remembered, the session
+              opens already signed on; without, you sign on at the sign-on screen as usual.
+              <strong>Add a login…</strong> checks a user and password with the IBM i before keeping
+              it, and keeps the password only if you tick <strong>Remember the password</strong>.
+            </p>
+            <p>
+              <strong>After sign-on, play</strong> picks one of your macros (or one shared with you)
+              to play once the session is past the sign-on screen, whether its saved login signed it
+              on or you did. It plays as if you had pressed ▶: <kbd>Esc</kbd> stops it.
+            </p>
+            <h3>Your own colours</h3>
+            <p>
+              <strong>Customize colours…</strong>, in Session options, changes the colours of the
+              session's theme, in light or dark, in this browser. <strong>Save to a file</strong>
+              keeps them, to load in another browser or give to a colleague with
+              <strong>Load from a file…</strong>. <strong>Use the theme’s own colours</strong> goes
+              back.
             </p>
             <figure class="help-narrow">
               <img src="/help/colours.png" alt="The Customize colours dialog" />
@@ -799,8 +850,8 @@
                 Include it when you report a problem.
               </li>
               <li>
-                <strong>The Classic look</strong> shows the screen exactly as ACS does, if another
-                look ever gets in the way.
+                <strong>The Classic theme</strong> shows the screen exactly as ACS does, if another
+                theme ever gets in the way.
               </li>
             </ul>
           </section>

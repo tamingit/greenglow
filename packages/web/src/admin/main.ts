@@ -7,9 +7,11 @@ import { api } from './api.ts';
 import { h, notify } from './dom.ts';
 import { adminsPanel } from './admins.ts';
 import { brandingPanel } from './branding.ts';
+import { themesPanel } from './themes.ts';
 import { connectionsPanel, settingsPanel } from './connections.ts';
 import { logPanel } from './log.ts';
 import { nodesPanel } from './nodes.ts';
+import { followAppearance } from '../appearance.ts';
 
 interface Me {
   id: string;
@@ -26,14 +28,9 @@ interface Panel {
 const tabs = document.querySelector<HTMLElement>('.admin-tabs')!;
 const panels = document.querySelector<HTMLElement>('#admin-panels')!;
 
+/** The page is light or dark as the user chose on the terminal page (appearance.ts). */
 function look(): void {
-  // The page follows the look chosen on the terminal page, kept in this browser.
-  try {
-    const saved = localStorage.getItem('greenglow.look');
-    if (saved) document.documentElement.dataset.look = saved;
-  } catch {
-    // Storage blocked: the system setting decides.
-  }
+  followAppearance();
 }
 
 async function start(): Promise<void> {
@@ -50,6 +47,7 @@ async function start(): Promise<void> {
     ['nodes', 'Nodes', nodesPanel()],
     ['admins', 'Administrators', adminsPanel(me)],
     ['settings', 'Settings', settingsPanel()],
+    ['themes', 'Themes', themesPanel()],
     ['branding', 'Branding', brandingPanel()],
   ];
   const buttons = all.map(([id, label, panel]) => {

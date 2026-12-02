@@ -47,7 +47,7 @@ public class HttpTests : IDisposable
         Assert.Equal([true, false], targets.Select(t => t.GetProperty("secure").GetBoolean()));
         // This server has a CA, so the tls:// one is verified; tcp:// never is.
         Assert.Equal([true, false], targets.Select(t => t.GetProperty("verified").GetBoolean()));
-        Assert.All(targets, t => Assert.Equal(["name", "label", "secure", "verified", "color", "myColor"], t.EnumerateObject().Select(p => p.Name)));
+        Assert.All(targets, t => Assert.Equal(["name", "label", "secure", "verified", "color", "myColor", "theme"], t.EnumerateObject().Select(p => p.Name)));
         foreach (var leak in new[] { "secret-host", "10.11.12.13", "9920", "2323" })
             Assert.DoesNotContain(leak, body);
     }

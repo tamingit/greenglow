@@ -1,4 +1,4 @@
-// Tiling: several session tabs on the screen at once, up to 3 wide and 2 tall. The active tab's
+// Tiling: several session tabs on the screen at once, up to 3 wide and 3 tall. The active tab's
 // tile holds the page's one terminal (#stage moves into it), so keys, the pointer, selection and
 // the Disconnected card work there exactly as they do with one session. The other tiles show
 // their sessions' latest screens, painted by a renderer of their own; they take no keys, and a
@@ -7,23 +7,24 @@
 import type { ScreenSnapshot } from './protocol/index.ts';
 import type { Look } from './looks/look.ts';
 import { Renderer, type ScreenSize } from './renderer.ts';
-import { applyTheme, type Theme } from './themes.ts';
+import { paint as paintColors } from './palettes.ts';
 
 /** How the tiles are laid out: fitted to the sessions and the window, or columns × rows. */
-export type TileLayout = 'auto' | '2x1' | '1x2' | '3x1' | '2x2' | '3x2';
+export type TileLayout = 'auto' | '2x1' | '1x2' | '3x1' | '2x2' | '3x2' | '3x3';
 
 export const TILE_LAYOUTS: readonly { id: TileLayout; name: string; title: string }[] = [
-  { id: 'auto', name: 'Auto', title: 'Fit the sessions to the window' },
+  { id: 'auto', name: 'Auto', title: 'A grid for the number of sessions' },
   { id: '2x1', name: '2×1', title: 'Two side by side' },
   { id: '1x2', name: '1×2', title: 'Two, one above the other' },
   { id: '3x1', name: '3×1', title: 'Three side by side' },
   { id: '2x2', name: '2×2', title: 'Two rows of two' },
   { id: '3x2', name: '3×2', title: 'Two rows of three' },
+  { id: '3x3', name: '3×3', title: 'Three rows of three' },
 ];
 
-/** At most 3 tiles wide and 2 tall. */
+/** At most 3 tiles wide and 3 tall. */
 export const MAX_COLUMNS = 3;
-export const MAX_ROWS = 2;
+export const MAX_ROWS = 3;
 export const MAX_TILES = MAX_COLUMNS * MAX_ROWS;
 
 export interface Grid {
@@ -31,43 +32,20 @@ export interface Grid {
   rows: number;
 }
 
-/** A 24×80 screen's width and height in font sizes: 0.6 a character, 1.3 a line, 25.85 lines. */
-const SCREEN_WIDTH = 80 * 0.6;
-const SCREEN_HEIGHT = 25.85 * 1.3;
-/** Room a tile takes beyond its screen: its title, the gap, the terminal's padding (px). */
-const TILE_EXTRA_Y = 44;
-const TILE_EXTRA_X = 24;
-
 /**
- * The grid for `count` sessions in `width` × `height` pixels. A fixed layout is what it says.
- * Auto takes the grid, at most 3 by 2, with a cell for each session (up to 6) that shows their
- * screens biggest, and of those the one with fewest empty cells.
+ * Auto's grid for `count` sessions: 1 alone, 2 side by side, 3 or 4 in two rows of two, 5 or 6 in
+ * two rows of three, and 7 or more in three rows of three. A fixed layout is what it says.
  */
-export function gridFor(layout: TileLayout, count: number, width: number, height: number): Grid {
+export function gridFor(layout: TileLayout, count: number): Grid {
   if (layout !== 'auto') {
     const [columns, rows] = layout.split('x').map(Number);
     return { columns, rows };
   }
-  const n = Math.max(1, Math.min(MAX_TILES, count));
-  let best: (Grid & { size: number; cells: number }) | undefined;
-  for (let rows = 1; rows <= MAX_ROWS; rows++)
-    for (let columns = 1; columns <= MAX_COLUMNS; columns++) {
-      const cells = columns * rows;
-      if (cells < n) continue;
-      const size = Math.min(
-        (width / columns - TILE_EXTRA_X) / SCREEN_WIDTH,
-        (height / rows - TILE_EXTRA_Y) / SCREEN_HEIGHT,
-      );
-      // A screen only a little bigger isn't worth an empty cell.
-      if (
-        !best ||
-        (cells === best.cells && size > best.size) ||
-        (cells < best.cells && size >= best.size * 0.95) ||
-        (cells > best.cells && size > best.size * 1.05)
-      )
-        best = { columns, rows, size, cells };
-    }
-  return best ? { columns: best.columns, rows: best.rows } : { columns: 1, rows: 1 };
+  if (count <= 1) return { columns: 1, rows: 1 };
+  if (count === 2) return { columns: 2, rows: 1 };
+  if (count <= 4) return { columns: 2, rows: 2 };
+  if (count <= 6) return { columns: 3, rows: 2 };
+  return { columns: MAX_COLUMNS, rows: MAX_ROWS };
 }
 
 /**
@@ -94,6 +72,10 @@ export interface TileView {
   connected: boolean;
   /** Its session's latest screen, if it has one. */
   screen: ScreenSnapshot | undefined;
+  /** How its session shows: its theme's look and colours, and its screen size. */
+  look: Look;
+  colors: Readonly<Record<string, string>>;
+  size: ScreenSize;
 }
 
 export interface TileActions {
@@ -128,13 +110,14 @@ export class Tiles {
   readonly #actions: TileActions;
   readonly #slots: Slot[] = [];
   #look: Look;
-  #size: ScreenSize = { mode: 'scale' };
-  #theme: Theme | undefined;
   #on = false;
   #layout: TileLayout = 'auto';
   #last: { views: readonly TileView[]; active: number; recent: readonly number[] } | undefined;
 
-  /** `workspace` holds `stage`, the active tab's terminal, which moves into its tile. */
+  /**
+   * `workspace` holds `stage`, the active tab's terminal, which moves into its tile. `look` is
+   * the one a new tile's renderer starts in, until it shows a session.
+   */
   constructor(workspace: HTMLElement, stage: HTMLElement, look: Look, actions: TileActions) {
     this.#workspace = workspace;
     this.#stage = stage;
@@ -144,10 +127,6 @@ export class Tiles {
     this.#grid.className = 'tiles';
     this.#grid.hidden = true;
     workspace.append(this.#grid);
-    // Auto fits the grid to the room it has, so a resize may change it.
-    new ResizeObserver(() => {
-      if (this.#on && this.#layout === 'auto') this.#paint();
-    }).observe(workspace);
   }
 
   get on(): boolean {
@@ -189,21 +168,6 @@ export class Tiles {
     slot.latest = snapshot;
   }
 
-  setLook(look: Look): void {
-    this.#look = look;
-    for (const slot of this.#slots) slot.renderer.setLook(look);
-  }
-
-  setSize(size: ScreenSize): void {
-    this.#size = size;
-    for (const slot of this.#slots) slot.renderer.setSize(size);
-  }
-
-  setTheme(theme: Theme | undefined): void {
-    this.#theme = theme;
-    for (const slot of this.#slots) applyTheme(slot.screen, theme);
-  }
-
   #paint(): void {
     const last = this.#last;
     if (!this.#on || !last) {
@@ -213,12 +177,7 @@ export class Tiles {
       return;
     }
     const { views, active, recent } = last;
-    const grid = gridFor(
-      this.#layout,
-      views.length,
-      this.#workspace.clientWidth,
-      this.#workspace.clientHeight,
-    );
+    const grid = gridFor(this.#layout, views.length);
     const cells = grid.columns * grid.rows;
     // The active tab always has a tile: it holds the terminal.
     const ids = shownTabs(
@@ -262,6 +221,10 @@ export class Tiles {
       if (this.#stage.parentElement !== slot.body) slot.body.append(this.#stage);
       return;
     }
+    // Each session in its own theme and size.
+    slot.renderer.setLook(view.look);
+    slot.renderer.setSize(view.size);
+    paintColors(slot.screen, view.colors);
     const screen = view.connected ? view.screen : undefined;
     slot.stage.hidden = screen === undefined;
     slot.note.hidden = screen !== undefined;
@@ -293,8 +256,6 @@ export class Tiles {
     root.append(head, body);
     this.#grid.append(root);
     const renderer = new Renderer(screen, stage, this.#look);
-    renderer.setSize(this.#size);
-    applyTheme(screen, this.#theme);
     const slot: Slot = {
       root,
       head,

@@ -69,6 +69,11 @@ export class Renderer {
 
   /** Scale, stretch or a fixed font size; the screen refits at once. */
   setSize(size: ScreenSize): void {
+    const same =
+      this.#root.dataset.size === size.mode &&
+      (size.mode !== 'fixed' ||
+        (this.#size.mode === 'fixed' && this.#size.fontSize === size.fontSize));
+    if (same) return;
     this.#size = size;
     this.#root.dataset.size = size.mode;
     this.#stage.dataset.size = size.mode;

@@ -163,7 +163,7 @@ public sealed class UserStore(IDbContextFactory<GreenGlowDb> dbs, TimeProvider c
 
     /// <summary>
     /// Removes guests last seen before <paramref name="before"/> who hold none of the given
-    /// sessions' users, with their colours, macros and macro keys, one row at a time so each
+    /// sessions' users, with their colours, saved sessions, macros and macro keys, one row at a time so each
     /// delete is journalled for the other nodes. Connection log rows are kept.
     /// </summary>
     public async Task<int> PruneGuestsAsync(DateTimeOffset before, IReadOnlySet<string> inUse)

@@ -6,6 +6,7 @@ import {
   endSessions,
   expectScreen,
   screenText,
+  sessionOptions,
   signIn,
   signOnFake,
   type,
@@ -26,7 +27,7 @@ test.describe('terminal', () => {
     expect(await screenText(page)).not.toContain(FAKE_PASSWORD);
   });
 
-  test('the rule line follows the cursor and is kept for next time', async ({ page }) => {
+  test('the rule line follows the cursor and is kept for the session', async ({ page }) => {
     await signIn(page, 'terminal.rule@example.com');
     await endSessions(page);
     await page.goto('/');
@@ -36,8 +37,9 @@ test.describe('terminal', () => {
     await expect(row).toBeHidden();
     await expect(column).toBeHidden();
 
-    await page.click('.bar-menu summary');
-    await page.getByRole('radiogroup', { name: 'Rule line' }).getByText('Crosshair').click();
+    let options = await sessionOptions(page);
+    await options.getByRole('group', { name: 'Rule line' }).getByText('Crosshair').click();
+    await options.getByRole('button', { name: 'Done' }).click();
     await expect(row).toBeVisible();
     await expect(column).toBeVisible();
     // Through the cursor's cell: along the bottom of its row, down the left of its column.
@@ -59,8 +61,9 @@ test.describe('terminal', () => {
     await page.reload();
     await expectScreen(page, /Sign On/);
     await expect(row).toBeVisible();
-    await page.click('.bar-menu summary');
-    await page.getByRole('radiogroup', { name: 'Rule line' }).getByText('Row').click();
+    options = await sessionOptions(page);
+    await options.getByRole('group', { name: 'Rule line' }).getByText('Row').click();
+    await page.keyboard.press('Escape');
     await expect(row).toBeVisible();
     await expect(column).toBeHidden();
   });
@@ -80,7 +83,8 @@ test.describe('terminal', () => {
     const width = async () => Math.round((await grid.boundingBox())!.width);
     const fontSize = () =>
       page.locator('#terminal').evaluate((t) => t.style.getPropertyValue('--font-size'));
-    const sizes = page.getByRole('radiogroup', { name: 'Screen size' });
+    const options = page.getByRole('dialog', { name: 'Session options' });
+    const sizes = options.getByRole('group', { name: 'Screen size' });
 
     // Scale (the default) keeps the screen's shape: in a short, wide window it fills the
     // height and is narrower than the stage, and in a tall one it fills the width.
@@ -98,10 +102,10 @@ test.describe('terminal', () => {
     await expect.poll(width).toBeGreaterThan(2000 - 100);
     await page.setViewportSize({ width: 2000, height: 700 });
     await expect.poll(width).toEqual(scaled);
-    await expect(page.locator('#font-size')).toBeHidden();
 
     // Stretch fills the width, and refits beside a side panel.
-    await page.click('.bar-menu summary');
+    await sessionOptions(page);
+    await expect(options.getByLabel('Font size')).toBeHidden();
     await sizes.getByText('Stretch').click();
     await page.keyboard.press('Escape');
     await expect.poll(width).toBeGreaterThan(2000 - 100);
@@ -115,9 +119,10 @@ test.describe('terminal', () => {
 
     // Fixed takes the font size chosen, whatever the space, and the screen is only as wide
     // as its columns.
-    await page.click('.bar-menu summary');
+    await sessionOptions(page);
     await sizes.getByText('Fixed').click();
-    await page.locator('#font-size').selectOption('24');
+    await options.getByLabel('Font size').selectOption('24');
+    await page.keyboard.press('Escape');
     await expect.poll(fontSize).toBe('24px');
     const fixed = await width();
     const terminalWidth = async () =>
@@ -130,10 +135,10 @@ test.describe('terminal', () => {
     await page.reload();
     await expectScreen(page, /Sign On/);
     await expect.poll(fontSize).toBe('24px');
-    await page.click('.bar-menu summary');
+    await sessionOptions(page);
     await expect(sizes.getByRole('radio', { name: 'Fixed' })).toBeChecked();
     await sizes.getByText('Scale').click();
-    await expect(page.locator('#font-size')).toBeHidden();
+    await expect(options.getByLabel('Font size')).toBeHidden();
   });
 
   test('a user customizes the colours, keeps them, and saves and loads them as a file', async ({
@@ -145,8 +150,7 @@ test.describe('terminal', () => {
     const background = () => terminal.evaluate((t) => getComputedStyle(t).backgroundColor);
     const classic = await background();
 
-    await page.click('.bar-menu summary');
-    await page.getByRole('button', { name: 'Customize colours…' }).click();
+    await (await sessionOptions(page)).getByRole('button', { name: 'Customize colours…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Customize Classic' });
     await dialog.getByLabel('Background').fill('#203040');
     await expect.poll(background).toBe('rgb(32, 48, 64)');
@@ -165,9 +169,8 @@ test.describe('terminal', () => {
     await expect.poll(background).toBe('rgb(32, 48, 64)');
 
     // Back to Classic's own colours, then the file brings them back.
-    await page.click('.bar-menu summary');
-    await page.getByRole('button', { name: 'Customize colours…' }).click();
-    await dialog.getByRole('button', { name: 'Use Classic’s colours' }).click();
+    await (await sessionOptions(page)).getByRole('button', { name: 'Customize colours…' }).click();
+    await dialog.getByRole('button', { name: 'Use the theme’s own colours' }).click();
     await expect.poll(background).toBe(classic);
     const choosing = page.waitForEvent('filechooser');
     await dialog.getByRole('button', { name: 'Load from a file…' }).click();

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GreenGlow.Server.Data.Migrations
 {
     [DbContext(typeof(GreenGlowDb))]
-    [Migration("20261202141304_SessionThemes")]
+    [Migration("20261202145723_SessionThemes")]
     partial class SessionThemes
     {
         /// <inheritdoc />
@@ -528,6 +528,9 @@ namespace GreenGlow.Server.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("LoginId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MacroId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")

@@ -102,18 +102,19 @@ public static class BrandColors
         css.Append(":root:root:root {\n");
         Bar(css, brand);
         Accents(css, lightAccent, onLightAccent);
-        css.Append("}\n\n@media (prefers-color-scheme: dark) {\n  :root:root:root:not([data-look='greenglow']) {\n");
+        // Dark (the user's choice, else the system's: style.css) dims the bar, as it does the built-in green.
+        css.Append("}\n\n@media (prefers-color-scheme: dark) {\n  :root:root:root:not([data-appearance='light']) {\n");
+        Bar(css, brand.Mix(Black, 0.38), "  ");
         Accents(css, darkAccent, onDarkAccent, "  ");
         css.Append("  }\n}\n\n");
-        // Night Shift dims the bar, as it does GreenGlow's green.
-        css.Append(":root:root:root[data-look='night-shift'] {\n");
+        css.Append(":root:root:root[data-appearance='dark'] {\n");
         Bar(css, brand.Mix(Black, 0.38));
         Accents(css, darkAccent, onDarkAccent);
         css.Append("}\n");
         return css.ToString();
     }
 
-    private static void Bar(StringBuilder css, Rgb bg)
+    private static void Bar(StringBuilder css, Rgb bg, string indent = "")
     {
         var (hue, saturation, _) = bg.Hsl;
         // White text unless the colour is too light for it.
@@ -130,18 +131,18 @@ public static class BrandColors
         var (_, ps, pl) = primary.Hsl;
         var primaryHover = Rgb.FromHsl(hue, ps, lightText ? pl + 0.06 : pl - 0.05);
         var onPrimary = lightText ? Rgb.FromHsl(hue, 0.55, 0.11) : White;
-        Line(css, "--bar-bg", bg.Hex);
-        Line(css, "--bar-edge", bg.Mix(Black, 0.22).Hex);
-        Line(css, "--bar-panel", bg.Mix(Black, 0.12).Hex);
-        Line(css, "--bar-fg", fg.Hex);
-        Line(css, "--bar-muted", fg.Mix(bg, 0.25).Hex);
-        Line(css, "--bar-control", fg.Alpha(0.08));
-        Line(css, "--bar-control-hover", fg.Alpha(0.16));
-        Line(css, "--bar-line", fg.Alpha(0.22));
-        Line(css, "--bar-primary", primary.Hex);
-        Line(css, "--bar-primary-hover", primaryHover.Hex);
-        Line(css, "--bar-on-primary", onPrimary.Hex);
-        Line(css, "--dot-idle", fg.Mix(bg, 0.4).Hex);
+        Line(css, "--bar-bg", bg.Hex, indent);
+        Line(css, "--bar-edge", bg.Mix(Black, 0.22).Hex, indent);
+        Line(css, "--bar-panel", bg.Mix(Black, 0.12).Hex, indent);
+        Line(css, "--bar-fg", fg.Hex, indent);
+        Line(css, "--bar-muted", fg.Mix(bg, 0.25).Hex, indent);
+        Line(css, "--bar-control", fg.Alpha(0.08), indent);
+        Line(css, "--bar-control-hover", fg.Alpha(0.16), indent);
+        Line(css, "--bar-line", fg.Alpha(0.22), indent);
+        Line(css, "--bar-primary", primary.Hex, indent);
+        Line(css, "--bar-primary-hover", primaryHover.Hex, indent);
+        Line(css, "--bar-on-primary", onPrimary.Hex, indent);
+        Line(css, "--dot-idle", fg.Mix(bg, 0.4).Hex, indent);
     }
 
     private static void Accents(StringBuilder css, Rgb accent, Rgb onAccent, string indent = "")

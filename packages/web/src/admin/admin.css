@@ -10,7 +10,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-look='greenglow']) {
+  :root:not([data-appearance='light']) {
     --admin-accent: #8fe0a6;
     --admin-accent-fg: #0c2a16;
     --admin-danger: #ff8f87;
@@ -18,7 +18,7 @@
   }
 }
 
-:root[data-look='night-shift'] {
+:root[data-appearance='dark'] {
   --admin-accent: #8fe0a6;
   --admin-accent-fg: #0c2a16;
   --admin-danger: #ff8f87;
@@ -401,4 +401,89 @@ body.admin {
   .admin-bar-user {
     display: none;
   }
+}
+
+/* Themes: a preview of each theme in light and dark, and the fine-tuning grid. */
+.admin-swatch[data-classic] {
+  background: radial-gradient(circle at 50% 50%, #00ff00 0 35%, #000000 36%);
+}
+
+.admin-theme-previews {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* A tiny screen. Classic is ACS's green on black; the others take their palette's colours. */
+.admin-theme-preview {
+  --term-bg: #000000;
+  --term-green: #00ff00;
+  --term-white: #ffffff;
+  --term-blue: #7890f0;
+  --gh-field: #000000;
+  --gh-field-ink: #00ff00;
+  --gh-focus: #00ff00;
+
+  display: grid;
+  gap: 0.2rem;
+  width: 9.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  background: var(--term-bg);
+  color: var(--term-green);
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-size: 0.75rem;
+}
+
+.admin-theme-preview-title {
+  color: var(--term-white);
+  font-weight: 600;
+}
+
+.admin-theme-preview-field {
+  padding: 0 0.25rem;
+  border-bottom: 1px solid var(--gh-focus);
+  background: var(--gh-field);
+  color: var(--gh-field-ink);
+}
+
+.admin-theme-preview[data-classic] .admin-theme-preview-field {
+  background: none;
+  text-decoration: underline;
+}
+
+.admin-theme-preview-keys {
+  color: var(--term-blue);
+}
+
+.admin-theme-details {
+  margin-top: 0.5rem;
+}
+
+.admin-theme-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.admin-theme-tune {
+  display: grid;
+  grid-template-columns: minmax(10rem, max-content) auto auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+.admin-theme-cell {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+/* A colour fixed rather than derived from the base colour. */
+.admin-theme-cell[data-tuned] .admin-color {
+  box-shadow: 0 0 0 2px var(--admin-accent);
+}
+
+.admin-theme-reset {
+  padding: 0.15rem 0.45rem;
 }

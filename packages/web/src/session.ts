@@ -99,11 +99,20 @@ export interface Session {
 }
 
 /** Opens a new session on a named target. `spare` asks for a spare device name. */
-export async function openSession(target: string, spare = false): Promise<SessionInfo> {
+/**
+ * Opens a session on the server. With `login` (one of the user's saved logins for the system),
+ * it signs on with it during negotiation; refused with `password-needed` when the login's
+ * password isn't kept, or `unknown-login` when the login is gone.
+ */
+export async function openSession(
+  target: string,
+  spare = false,
+  login?: string,
+): Promise<SessionInfo> {
   const response = await fetch('api/sessions', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ target, spare }),
+    body: JSON.stringify(login ? { target, spare, login } : { target, spare }),
   });
   // 503: the server is draining before a restart.
   if (response.status === 409 || response.status === 404 || response.status === 503) {

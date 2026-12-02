@@ -8,7 +8,8 @@ namespace GreenGlow.Server.Sessions;
 
 /// <summary>
 /// /api/saved-sessions: the sessions a user saved by name, each on a connection they may use,
-/// with how it looks and, optionally, one of their saved logins for it. Only the user sees
+/// with how it looks and, optionally, one of their saved logins for it and a macro to play once
+/// it is signed on. Only the user sees
 /// their own. A saved session on a connection they may no longer use isn't listed.
 /// </summary>
 public static class SavedSessionEndpoints
@@ -22,6 +23,7 @@ public static class SavedSessionEndpoints
     public const int MaxFontSize = 48;
 
     /// <param name="Login">A saved login's ID; an empty string takes it away.</param>
+    /// <param name="Macro">A macro's ID, to play after sign-on; an empty string takes it away.</param>
     public sealed record SavedRequest(
         string? Name,
         string? Connection,
@@ -29,7 +31,8 @@ public static class SavedSessionEndpoints
         string? RuleLine,
         string? ScreenSize,
         int? FontSize,
-        string? Login);
+        string? Login,
+        string? Macro = null);
 
     public static void MapSavedSessionEndpoints(this RouteGroupBuilder api, bool logins)
     {
@@ -43,11 +46,12 @@ public static class SavedSessionEndpoints
             var rows = await db.SavedSessions.AsNoTracking().Include(s => s.Connection)
                 .Where(s => s.UserId == user.Id).ToListAsync();
             var users = await LoginUsersAsync(db, user.Id, rows);
+            var macros = await MacroNamesAsync(db, user, access, rows);
             return Results.Json(new
             {
                 saved = rows.Where(s => allowed.Contains(s.Connection!.Name))
                     .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(s => Describe(s, users, logins)),
+                    .Select(s => Describe(s, users, macros, logins)),
             });
         });
 
@@ -65,7 +69,7 @@ public static class SavedSessionEndpoints
             saved.UpdatedAt = clock.GetUtcNow();
             db.SavedSessions.Add(saved);
             await db.SaveChangesAsync();
-            return Results.Json(await DescribeAsync(db, saved, logins), statusCode: StatusCodes.Status201Created);
+            return Results.Json(await DescribeAsync(db, saved, user, access, logins), statusCode: StatusCodes.Status201Created);
         });
 
         group.MapPut("/{id:guid}", async (Guid id, SavedRequest request, HttpContext context, Access access,
@@ -78,7 +82,7 @@ public static class SavedSessionEndpoints
             if (await ApplyAsync(saved, request, user, access, themes, db, logins) is { } problem) return problem;
             saved.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
-            return Results.Json(await DescribeAsync(db, saved, logins));
+            return Results.Json(await DescribeAsync(db, saved, user, access, logins));
         });
 
         group.MapDelete("/{id:guid}", async (Guid id, HttpContext context, IDbContextFactory<GreenGlowDb> dbs) =>
@@ -150,6 +154,14 @@ public static class SavedSessionEndpoints
                 saved.LoginId = loginId;
             else return Problem("login", "That login isn't saved for this system.");
         }
+        if (request.Macro is not null)
+        {
+            if (request.Macro.Length == 0) saved.MacroId = null;
+            else if (Guid.TryParse(request.Macro, out var macroId)
+                     && await Macros.MacroEndpoints.Visible(db, user, await access.GroupsAsync(user.Id)).AnyAsync(m => m.Id == macroId))
+                saved.MacroId = macroId;
+            else return Problem("macro", "There is no such macro you may play.");
+        }
         return null;
     }
 
@@ -165,16 +177,28 @@ public static class SavedSessionEndpoints
                 .ToDictionaryAsync(l => l.Id, l => l.IbmUser);
     }
 
-    private static async Task<object> DescribeAsync(GreenGlowDb db, SavedSession saved, bool logins)
+    /// <summary>The name of each macro the saved sessions play that the user may still play, by ID.</summary>
+    private static async Task<Dictionary<Guid, string>> MacroNamesAsync(GreenGlowDb db, CurrentUser user, Access access,
+        IEnumerable<SavedSession> rows)
     {
-        saved.Connection ??= await db.Connections.FindAsync(saved.ConnectionId);
-        return Describe(saved, await LoginUsersAsync(db, saved.UserId, [saved]), logins);
+        var ids = rows.Select(s => s.MacroId).OfType<Guid>().Distinct().ToList();
+        if (ids.Count == 0) return [];
+        return await Macros.MacroEndpoints.Visible(db, user, await access.GroupsAsync(user.Id)).AsNoTracking()
+            .Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name);
     }
 
-    /// <summary>A saved login that is gone, or one demo mode can't use, is left out.</summary>
-    private static object Describe(SavedSession s, IReadOnlyDictionary<Guid, string> users, bool logins)
+    private static async Task<object> DescribeAsync(GreenGlowDb db, SavedSession saved, CurrentUser user, Access access, bool logins)
+    {
+        saved.Connection ??= await db.Connections.FindAsync(saved.ConnectionId);
+        return Describe(saved, await LoginUsersAsync(db, saved.UserId, [saved]), await MacroNamesAsync(db, user, access, [saved]), logins);
+    }
+
+    /// <summary>A saved login or macro that is gone (or no longer shared), or a login demo mode can't use, is left out.</summary>
+    private static object Describe(SavedSession s, IReadOnlyDictionary<Guid, string> users, IReadOnlyDictionary<Guid, string> macros,
+        bool logins)
     {
         var ibmUser = logins && s.LoginId is { } login ? users.GetValueOrDefault(login) : null;
+        var macroName = s.MacroId is { } macro ? macros.GetValueOrDefault(macro) : null;
         return new
         {
             id = s.Id,
@@ -186,6 +210,8 @@ public static class SavedSessionEndpoints
             fontSize = s.FontSize,
             login = ibmUser is null ? null : s.LoginId,
             ibmUser,
+            macro = macroName is null ? null : s.MacroId,
+            macroName,
         };
     }
 }

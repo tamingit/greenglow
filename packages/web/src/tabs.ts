@@ -1,7 +1,8 @@
 // The session tabs, in the top bar: one per 5250 session in this page, named after the screen
 // it shows and coloured for its system, with a lock for how its connection is protected (green
 // verified TLS, yellow TLS without a check, red plain Telnet), a close button each and a + for
-// a new one. Alt+1 to Alt+0 go to the first ten tabs, and Alt+N opens a new one (main.ts). It is
+// a new one. Alt+1 to Alt+0 go to the first ten tabs, and Alt+N opens a new one (main.ts); a
+// right-click on a tab opens its Session options, as Alt+O does for the active one. It is
 // page chrome: the arrow keys move between tabs here and never reach the terminal.
 
 /** At most this many tabs: Alt+1 to Alt+9 and Alt+0 reach every one. */
@@ -26,6 +27,8 @@ export interface TabActions {
   select(id: number, focus: boolean): void;
   close(id: number): void;
   add(): void;
+  /** Session options for a tab: a right-click on it. */
+  options(id: number): void;
 }
 
 export class TabStrip {
@@ -90,6 +93,11 @@ export class TabStrip {
     text.textContent = view.title;
     tab.append(text);
     tab.addEventListener('click', () => this.#actions.select(view.id, true));
+    // A right-click opens its Session options, in place of the browser's menu.
+    tab.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      this.#actions.options(view.id);
+    });
     // A middle click closes, as browsers' own tabs do.
     tab.addEventListener('auxclick', (event) => {
       if (event.button !== 1) return;

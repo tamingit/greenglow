@@ -1,5 +1,6 @@
-// Looks a user can pick. Classic is always one of them and stays faithful to ACS; the
-// others restyle the same screen. The choice is kept per browser.
+// The looks a session's screen is drawn in. Classic stays faithful to ACS; GreenGlow (light) and
+// Night Shift (dark) restyle the same screen, in the colours of the session's theme
+// (palettes.ts), which picks the look.
 
 import type { ScreenSnapshot } from '../protocol/index.ts';
 import { decorate, hotspots } from '../decorate/index.ts';
@@ -26,35 +27,6 @@ export const LOOKS: readonly Look[] = [
   { id: 'night-shift', name: 'Night Shift', classes: ['greenglow', 'night'], decorate },
 ];
 
-/** The look a browser starts with. */
-export const DEFAULT_LOOK: LookId = 'classic';
-
-const STORAGE_KEY = 'greenglow.look';
-
 export function lookById(id: string | null | undefined): Look | undefined {
   return LOOKS.find((look) => look.id === id);
-}
-
-/**
- * The look to show: `?look=` in the page address (for trying a look, not saved), then the
- * one saved in this browser, then the default. Unknown names are ignored.
- */
-export function loadLook(storage: Pick<Storage, 'getItem'> | undefined, search: string): Look {
-  let saved: string | null = null;
-  try {
-    saved = storage?.getItem(STORAGE_KEY) ?? null;
-  } catch {
-    // Storage blocked: fall back to the default.
-  }
-  const asked = new URLSearchParams(search).get('look');
-  return lookById(asked) ?? lookById(saved) ?? (lookById(DEFAULT_LOOK) as Look);
-}
-
-/** Remembers the look in this browser, if it can. */
-export function saveLook(storage: Pick<Storage, 'setItem'> | undefined, look: Look): void {
-  try {
-    storage?.setItem(STORAGE_KEY, look.id);
-  } catch {
-    // Storage blocked or full: the look still applies to this page.
-  }
 }

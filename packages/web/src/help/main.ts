@@ -4,6 +4,7 @@
 import '../style.css';
 import './help.css';
 import { brandName } from '../brand.ts';
+import { followAppearance } from '../appearance.ts';
 
 type Guide = 'user' | 'admin';
 
@@ -13,14 +14,9 @@ const user = document.querySelector<HTMLElement>('#guide-user')!;
 const admin = document.querySelector<HTMLElement>('#guide-admin')!;
 let adminLoaded = false;
 
+/** The page is light or dark as the user chose on the terminal page (appearance.ts). */
 function look(): void {
-  // The page follows the look chosen on the terminal page, kept in this browser.
-  try {
-    const saved = localStorage.getItem('greenglow.look');
-    if (saved) document.documentElement.dataset.look = saved;
-  } catch {
-    // Storage blocked: the system setting decides.
-  }
+  followAppearance();
 }
 
 /** Whether the signed-in user is an administrator; false when signed out or unsure. */

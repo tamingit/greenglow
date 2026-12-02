@@ -3,24 +3,21 @@ import { gridFor, shownTabs } from '../src/tiles.ts';
 
 describe('gridFor', () => {
   it('takes a fixed layout as it is', () => {
-    expect(gridFor('3x2', 2, 1600, 900)).toEqual({ columns: 3, rows: 2 });
-    expect(gridFor('1x2', 5, 1600, 900)).toEqual({ columns: 1, rows: 2 });
+    expect(gridFor('3x2', 2)).toEqual({ columns: 3, rows: 2 });
+    expect(gridFor('1x2', 5)).toEqual({ columns: 1, rows: 2 });
+    expect(gridFor('3x3', 1)).toEqual({ columns: 3, rows: 3 });
   });
 
-  it('fits the sessions to a wide window', () => {
-    expect(gridFor('auto', 1, 1600, 900)).toEqual({ columns: 1, rows: 1 });
-    expect(gridFor('auto', 2, 1600, 900)).toEqual({ columns: 2, rows: 1 });
-    expect(gridFor('auto', 4, 1600, 900)).toEqual({ columns: 2, rows: 2 });
-    expect(gridFor('auto', 5, 1600, 900)).toEqual({ columns: 3, rows: 2 });
-    expect(gridFor('auto', 6, 1600, 900)).toEqual({ columns: 3, rows: 2 });
+  it('picks Auto’s grid by the number of sessions', () => {
+    const grids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+      const { columns, rows } = gridFor('auto', n);
+      return `${columns}x${rows}`;
+    });
+    expect(grids).toEqual(['1x1', '2x1', '2x2', '2x2', '3x2', '3x2', '3x3', '3x3', '3x3']);
   });
 
-  it('stacks two sessions in a tall window', () => {
-    expect(gridFor('auto', 2, 800, 1200)).toEqual({ columns: 1, rows: 2 });
-  });
-
-  it('never goes past 3 by 2', () => {
-    expect(gridFor('auto', 10, 4000, 400)).toEqual({ columns: 3, rows: 2 });
+  it('never goes past 3 by 3', () => {
+    expect(gridFor('auto', 10)).toEqual({ columns: 3, rows: 3 });
   });
 });
 

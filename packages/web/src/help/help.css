@@ -7,12 +7,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-look='greenglow']) {
+  :root:not([data-appearance='light']) {
     --help-accent: #8fe0a6;
   }
 }
 
-:root[data-look='night-shift'] {
+:root[data-appearance='dark'] {
   --help-accent: #8fe0a6;
 }
 

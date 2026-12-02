@@ -239,6 +239,8 @@ public sealed class BrandingTests : IDisposable
         if (expectedText is not null) Assert.Equal(expectedText, fg);
         else Assert.NotEqual("#ffffff", fg);
         Assert.Contains($"--bar-bg: {color};", css);
-        Assert.Contains(":root:root:root[data-look='night-shift']", css);
+        // Dark dims the bar, chosen by the user or, until the page says, by the system.
+        Assert.Contains(":root:root:root[data-appearance='dark']", css);
+        Assert.Contains(":root:root:root:not([data-appearance='light'])", css);
     }
 }

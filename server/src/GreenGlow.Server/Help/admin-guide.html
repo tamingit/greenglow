@@ -62,6 +62,14 @@
         <td>Automated sign-on tests may run on it. Never tick it for production.</td>
       </tr>
       <tr>
+        <td>Theme</td>
+        <td>
+          The theme a new session on it starts in (see <a href="#admin-themes">Themes</a>). Users
+          may pick another for a session. The page's default is Classic, or Green for users who had
+          chosen the GreenGlow look before there were themes.
+        </td>
+      </tr>
+      <tr>
         <td>Colour</td>
         <td>
           Shown on the system's tiles and tabs, to tell systems apart. Users may choose their own
@@ -279,6 +287,37 @@
   </table>
 </section>
 
+<section id="admin-themes">
+  <h2>Themes</h2>
+  <p>
+    The colour themes users pick for each session. Classic is ACS's own colours; every other theme
+    draws screens in the GreenGlow style, in its colour. Each has a light and a dark version: light
+    or dark is each user's own choice, for the whole app. Each theme shows a preview of both.
+  </p>
+  <ul>
+    <li>
+      <strong>Built in</strong>: Classic, Green, Blue, Teal, Purple, Pink, Red, Orange and Gray.
+      <strong>Hide from users</strong> takes one out of their list, and
+      <strong>Show to users</strong> brings it back. Classic and Green can't be hidden: sessions
+      fall back to them.
+    </li>
+    <li>
+      <strong>Add a theme</strong>: a name and a base colour. Its light and dark colours are derived
+      from the base colour, keeping text readable. <strong>Fine-tune colours</strong> fixes any of
+      them in light or dark; ↺ derives one again.
+    </li>
+    <li>
+      <strong>Remove</strong> a theme you added: connections and saved sessions in it go back to
+      their default.
+    </li>
+  </ul>
+  <p>
+    Give a connection the theme its sessions start in on the Connections tab. Users keep their own
+    colours on top of a theme in their browser, and may save sessions by name with a theme, which
+    only they see.
+  </p>
+</section>
+
 <section id="admin-branding">
   <h2>Branding</h2>
   <p>
@@ -303,7 +342,7 @@
       <strong>Brand colour</strong>: the top bar, the browser's and installed app's title bar, and
       buttons and links. The shades for menus, Night Shift and dark mode are worked out from it, and
       the bar's text turns dark on a light colour so it stays readable. Screens keep their own
-      colours.
+      colours, set by their <a href="#admin-themes">themes</a>.
     </li>
     <li>
       <strong>Icon</strong>: the top bar, the browser tab and the installed app. Pick a square PNG

@@ -221,7 +221,7 @@ public static class MacroEndpoints
     }
 
     /// <summary>The user's own macros and those shared with them or a group of theirs.</summary>
-    private static IQueryable<Macro> Visible(GreenGlowDb db, CurrentUser user, IReadOnlySet<string> groups)
+    internal static IQueryable<Macro> Visible(GreenGlowDb db, CurrentUser user, IReadOnlySet<string> groups)
     {
         var groupIds = groups.ToList();
         return db.Macros.Where(m => m.OwnerUserId == user.Id

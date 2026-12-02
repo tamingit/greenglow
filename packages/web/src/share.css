@@ -177,10 +177,15 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-look='greenglow']) .share-btn-danger {
+  :root:not([data-appearance='light']) .share-btn-danger {
     border-color: #ff8f87;
     color: #ff8f87;
   }
+}
+
+:root[data-appearance='dark'] .share-btn-danger {
+  border-color: #ff8f87;
+  color: #ff8f87;
 }
 
 .share-btn:disabled {

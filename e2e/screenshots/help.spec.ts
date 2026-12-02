@@ -167,14 +167,12 @@ test.describe.serial('help screenshots', () => {
     await page.screenshot({ path: path.join(userDir, 'context.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
 
-    // The list, in the GreenGlow look.
-    await (
-      await menu(page)
-    )
-      .getByRole('radiogroup', { name: 'Look' })
-      .getByText('GreenGlow')
-      .click();
-    await closeMenu(page);
+    // Session options, then the list in the Green theme.
+    await (await menu(page)).getByText('Session options…').click();
+    const options = page.getByRole('dialog', { name: 'Session options' });
+    await options.getByRole('group', { name: 'Theme' }).getByText('Green', { exact: true }).click();
+    await shotOf(page, options, 'options.png');
+    await options.getByRole('button', { name: 'Done' }).click();
     await type(page, '4');
     await page.keyboard.press('Enter');
     await expectScreen(page, /Work with Placeholder Items/);
@@ -245,8 +243,9 @@ test.describe.serial('help screenshots', () => {
     await shotOf(page, printer, 'printer.png', spooled);
     await page.keyboard.press('Alt+P');
 
-    // Customize colours.
-    await (await menu(page)).getByText('Customize colours…').click();
+    // Customize colours, from Session options.
+    await (await menu(page)).getByText('Session options…').click();
+    await options.getByRole('button', { name: 'Customize colours…' }).click();
     const theme = page.locator('.theme-dialog');
     await expect(theme).toBeVisible();
     await shotOf(page, theme, 'colours.png');

@@ -527,6 +527,9 @@ namespace GreenGlow.Server.Data.Migrations
                     b.Property<Guid?>("LoginId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("MacroId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT")

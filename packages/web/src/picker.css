@@ -58,7 +58,11 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-look='greenglow']) .picker-error {
+  :root:not([data-appearance='light']) .picker-error {
     color: #ff8f87;
   }
+}
+
+:root[data-appearance='dark'] .picker-error {
+  color: #ff8f87;
 }

@@ -1,4 +1,4 @@
-/* Tiles (tiles.ts): the session tabs side by side, up to 3 wide and 2 tall. Each tile is topped
+/* Tiles (tiles.ts): the session tabs side by side, up to 3 wide and 3 tall. Each tile is topped
    with its system's colour and named like its tab. The active one holds the terminal and is
    outlined; the others show their screens without a cursor, and a click makes one active. */
 

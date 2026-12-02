@@ -157,6 +157,8 @@ try {
       Server__StaticDir: path.join(repoRoot, 'packages', 'web', 'dist'),
       // Printer output for the fake connections goes to the fake's Network Print server.
       Printer__Port: String(FAKE_PRINT_PORT),
+      // The tests leave sessions to the idle timeout; more than 50 run within it.
+      Sessions__MaxConnections: '200',
       Seed__ConnectionsJson: JSON.stringify({ connections }),
       Entra__InitialAdminUpn: 'admin@example.com',
       // Groups in the stand-in directory: "name=member;member".

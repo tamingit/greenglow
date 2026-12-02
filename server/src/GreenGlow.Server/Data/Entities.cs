@@ -224,6 +224,13 @@ public sealed class SavedSession
     /// </summary>
     public Guid? LoginId { get; set; }
 
+    /// <summary>
+    /// A macro the user may play (their own or one shared with them) to play once the session is
+    /// past the sign-on screen, as if they had pressed play; or none. Not a foreign key: a macro
+    /// removed or no longer shared later only means nothing plays.
+    /// </summary>
+    public Guid? MacroId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

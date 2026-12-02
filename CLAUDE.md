@@ -17,7 +17,8 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
 - **Passwords.** On the server, characters typed into nondisplay fields are replaced with a placeholder in every snapshot, so no browser ever gets a password. Recordings made with `npm run capture` blank nondisplay input.
 - **Sign-in.** Users sign in with Entra ID (an OIDC cookie). On the admin page (`admin.html`), administrators manage:
   - administrators;
-  - connections, and who may use each one;
+  - connections, who may use each one, and the theme a new session on it starts in;
+  - themes (see below);
   - the connection log;
   - the session limits;
   - branding: the name, short name, brand colour and icon, and the public address (see below).
@@ -27,20 +28,22 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - **Idle retention.** A session outlives the browser for a few minutes.
   - **Unexpected ends.** If a session leaves the page without the user asking, a popup says why (`ended.ts`): sign-off, the IBM i or the server lost, sharing stopped, or ended from elsewhere.
   - **Rejoining.** On load, the page rejoins the user's own sessions that no browser shows, each in a tab.
-  - **Disconnected card.** It lists the user's open sessions to join, take over or end.
+  - **Disconnected card.** It lists the user's open sessions to join, take over or end, and their saved sessions to open.
   - **Sharing.** An owner can share a session with named people, view-only or full access, and change or remove anyone's access at once. Shared people can view a session only while its owner is in it.
   - **Live updates.** The server pushes each page its user's session list over `/ws/user` (`UserFeed`, `userfeed.ts`). The page doesn't poll.
 - **Side panels.** They pull out from tabs on the window's right edge, one at a time (`side.css`): Keys (Alt+K), Share (Alt+S, `sharing.ts`), Macros (Alt+M), Printer (Alt+P) and Files (Alt+I, `files.ts`).
 - **Session tabs.** Each session has a tab in the top bar.
   - It is named after its screen's title, and coloured for its system.
   - A lock shows the link: green for verified TLS, yellow for TLS without a check, red for plain Telnet.
-  - Up to 10 tabs. Alt+1 to Alt+0 switch, Alt+N or + opens a new one, and Alt+J joins a session just shared with the user.
-  - **Tiles** (`tiles.ts`). The Tile button (Alt+T) shows the tabs side by side, up to 3 wide and 2 tall; the menu's Tile layout picks Auto or a grid. The active tab's tile holds the one terminal (`#stage` moves into it); the others are pictures painted by their own renderers, and a click makes one active. With more tabs than tiles, the most recently used show.
+  - Up to 10 tabs. Alt+1 to Alt+0 switch, Alt+N or + opens a new one, and Alt+J joins a session just shared with the user. Alt+O, or a right-click on a tab, opens its Session options.
+  - **Tiles** (`tiles.ts`). The Tile button (Alt+T) shows the tabs side by side, up to 3 wide and 3 tall; the menu's Tile layout picks Auto (by count: 1, 2×1, 2×2 for 3–4, 3×2 for 5–6, 3×3 for 7 or more) or a grid. The active tab's tile holds the one terminal (`#stage` moves into it); the others are pictures painted by their own renderers, and a click makes one active. With more tabs than tiles, the most recently used show.
   - The top bar holds only the logo, the tabs, who has the keyboard, the status, Tile, Full screen and the menu.
 - **Data.** SQLite through EF Core holds:
   - settings and users;
-  - connections, with grants and colours;
-  - users' own colours;
+  - connections, with grants, colours and a default theme;
+  - users' own colours and their light or dark (`AppUser.Appearance`);
+  - themes administrators added (`ColorTheme`; the built-in ones are in `Themes/ThemeCatalog.cs`);
+  - saved sessions (`SavedSession`; `/api/saved-sessions`);
   - the connection log;
   - shares;
   - macros (Host-on-Demand XML, with shares and key combinations; `/api/macros`);
@@ -55,12 +58,16 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
 - **The page.** Features:
   - the Classic renderer with the ACS key map;
   - block selection, copy, and paste (the server types pasted text as the user's own keys, never Enter);
-  - custom colours and theme files (`themes.ts`);
+  - themes and Session options (see below), and users' own colours on top, with theme files (`themes.ts`);
   - Copy table and Copy entire table;
   - STRPCCMD (`PcCommand.cs`, `pccommand.ts`): the engine answers the screen with Enter, and the browser at the keyboard shows the command in a dialog to copy into a Run prompt, with a button that opens a web address in it in a new window. Nothing opens or runs by itself. The screen layout and the reply were checked against a capture of ACS;
   - a crosshair rule;
   - screen size modes;
-  - the looks: Classic, GreenGlow and Night Shift.
+  - light or dark for the whole app (`appearance.ts`, `data-appearance` on the root), the user's choice kept on the server, else the system's.
+- **Themes and session options.**
+  - **Themes** (`palettes.ts`, `Themes/`). Classic is ACS's colours (the Classic look). Every other theme is a base colour: its light palette is the GreenGlow look's and its dark one Night Shift's, turned to its hue in OKLCH (Green is them exactly), so text keeps its contrast; the 5250 colours that carry meaning stay. Built in: Classic, Green, Blue, Teal, Purple, Pink, Red, Orange, Gray (keep `BUILT_IN` and `ThemeCatalog.BuiltIn` in step). Administrators add themes (a base colour, with colours fine-tuned in light or dark), hide built-in ones (not Classic or Green) and give each connection a default.
+  - **Session options** (`sessionoptions.ts`, `view.ts`). Each tab has its own theme, rule line and screen size; a live session's view is kept in the browser by session ID. A new session starts in its connection's theme (else Classic, or Green for someone who had picked the GreenGlow or Night Shift look) with the rule line and screen size last chosen.
+  - **Saved sessions** (`saved.ts`). A name, a connection, the view and, optionally, one of the user's saved logins, which signs the session on during negotiation (never by typing); without a kept password, the sign-on screen shows as usual. Optionally also a macro the user may play, which plays once when the session is past the sign-on screen (on the active tab), as if they had pressed ▶.
 - **Printer output.** It is in `printer.ts` and `server/src/GreenGlow.Server/Printing/`.
   - The user signs on to the IBM i's Network Print server with their own IBM i user and password.
   - They see their own spooled files and open one as a PDF. The server renders SCS, passes PDFs through and refuses AFP.
@@ -123,6 +130,7 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
     - `AgentCheck` answers HAProxy.
     - **Never delete synced rows in bulk (`ExecuteDelete`).** Delete them through the change tracker, children included, so each delete is journalled.
   - `Macros/`, `Printing/`, `Help/`: macros, printer output and the administrator guide.
+  - `Themes/`: the built-in and added themes (`ThemeCatalog`) and their API; saved sessions are in `Sessions/SavedSessionEndpoints.cs`.
   - `Branding/`: the brand (`BrandStore`), its colours (`BrandColors`) and the branded pages and `/branding/` files (`BrandPages`).
   - `Data/`: EF Core with SQLite (`GreenGlowDb`) and migrations (`Data/Migrations`), run at startup.
   - `Configuration/`: options, the connection seed (`ConnectionSeed`, authoritative in demo mode), and `.env` reading in Development.
@@ -131,7 +139,7 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
   - Add a migration with `dotnet ef migrations add <Name> --project server/src/GreenGlow.Server -o Data/Migrations`. The tool is listed in `dotnet-tools.json`; run `dotnet tool restore` once first.
 - **Web** (`packages/web`, TypeScript, Vite, no framework):
   - What's in it:
-    - the renderer, the looks, recognizers and selection;
+    - the renderer, the looks, themes (`palettes.ts`), recognizers and selection;
     - the lobby and sharing;
     - the admin page (`admin.html`, `src/admin/`);
     - the help page (`help.html`, `src/help/`);
@@ -163,9 +171,10 @@ server/GreenGlow.slnx           the solution for all of the above
 packages/web/                   Vite app (@greenglow/web): renderer.ts, text.ts, layers.ts, looks/, classic.css,
                                 greenglow.css, night-shift.css, recognize/, decorate/, pointer.ts, actions.ts (sends
                                 only keys a user could type), selection.ts, session.ts (REST and WebSocket), tabs.ts,
-                                lobby.ts, share.ts, sharing.ts, macros.ts, printer.ts, pccommand.ts, keymap.ts, protocol/, admin/,
+                                lobby.ts, share.ts, sharing.ts, macros.ts, printer.ts, pccommand.ts, keymap.ts, palettes.ts,
+                                appearance.ts, view.ts, sessionoptions.ts, saved.ts, themes.ts, protocol/, admin/,
                                 help/, demo/; brand/ (artwork sources); public/ (icons, brand, help screenshots)
-e2e/                            Playwright tests (tests/: terminal, lobby, disconnect, share, admin, access, macros,
+e2e/                            Playwright tests (tests/: terminal, themes, lobby, disconnect, share, admin, access, macros,
                                 printer, demo, live, ...); screenshots/ takes the help page's screenshots
 tools/                          dev.ts, e2e.ts, icons.ts (@greenglow/tools)
 config/                         connections.example.json (copy to the gitignored connections.json)
@@ -270,7 +279,7 @@ Everyday commands:
 | `npm run capture -- test` | Records a live session on a test system up to its first screen. See the notes after this table |
 | `npm run replay -- test/recordings/<file>.bin` | Replays a recording offline and prints each screen and its fields. Fails if any typed nondisplay input was recorded |
 | `dotnet run --project server/tools/GreenGlow.Tools -- snapshots <file>.bin` | Writes one JSON snapshot per screen, as the server sends them. The web recordings test uses it |
-| `?look=greenglow` (or `classic`, `night-shift`) | Shows the page in a look without saving the choice |
+| `?look=greenglow` (or `classic`, `night-shift`) | Shows every session in Classic, or Green in light (`greenglow`) or dark (`night-shift`), without saving anything |
 
 `npm run capture -- test` in more detail:
 
@@ -307,7 +316,7 @@ Recordings and test screens:
 ## Rules
 
 - **Presentation only.** The client sends exactly the keys and field data the user entered. Never send keys silently on the user's behalf.
-  - The only automatic sends are ones the user explicitly asked for, such as paging a subfile for Copy entire table.
+  - The only automatic sends are ones the user explicitly asked for, such as paging a subfile for Copy entire table, or the macro a user saved a session to play after sign-on.
   - Protocol replies that carry no user input are automatic, as on a real terminal:
     - Telnet negotiation;
     - TIMING-MARK;
