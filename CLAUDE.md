@@ -334,7 +334,7 @@ Recordings and test screens:
     - the 5250 QUERY reply;
     - the Cancel Invite reply;
     - negative responses to host records the client can't process (a 4-byte code, no user data);
-    - the Enter that answers a STRPCCMD screen, as ACS sends it (decided 1 December 2026).
+    - the Enter that answers a STRPCCMD screen, as ACS sends it (decided 1 December 2026), and the same Enter for another PC Organizer request (another function code after the `PCO` header, such as X'82' when an RVI program ends; nothing runs, and the owner's session log says so; decided 2 December 2026).
   - Host requests that return screen or field contents without an AID key (READ IMMEDIATE, READ SCREEN, SAVE SCREEN) are answered the way ACS answers them.
   - The engine's `Connection` tags every send as `negotiation`, `query-reply`, `protocol`, `host-read` or `input`. Tools that must not send user data refuse `input` and `host-read`.
 - **Keyboard first, never slower than ACS.** Every mouse action has a key, no key changes meaning, and type-ahead works while input is inhibited.

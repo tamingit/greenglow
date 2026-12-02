@@ -55,7 +55,7 @@ public sealed class SessionRecording
 /// - query-reply: the answer to the 5250 QUERY.
 /// - protocol: 5250 replies that carry no user or screen data: the Cancel Invite reply, and
 ///   negative responses to host records the client can't process (a 4-byte code), and the
-///   Enter that answers a STRPCCMD screen, as ACS sends it (see PcCommand.cs).
+///   Enter that answers a STRPCCMD screen, as ACS sends it, and another PC Organizer request's the same way (see PcCommand.cs).
 /// - host-read: answers to host reads that need no key press (SAVE SCREEN, READ SCREEN,
 ///   READ IMMEDIATE); they carry screen or field contents.
 /// - input: anything a key the user pressed caused; it only ever follows the user.
@@ -178,6 +178,15 @@ public abstract record ConnectionEvent
     public sealed record PcCommand(string Command, bool Wait) : ConnectionEvent
     {
         public override string Type => "pc-command";
+    }
+
+    /// <summary>
+    /// Another PC Organizer request (not STRPCCMD), by its function code: answered like STRPCCMD,
+    /// with Enter, and its screen isn't shown; nothing runs.
+    /// </summary>
+    public sealed record PcRequest(int Function) : ConnectionEvent
+    {
+        public override string Type => "pc-request";
     }
 
     /// <summary>What the engine skipped, with the bytes; only with <see cref="ConnectionConfig.Debug"/>.</summary>
@@ -379,9 +388,10 @@ public sealed class Connection
                 var applied = DataStream.ApplyRecord(_screen, parsed.Record, Terminal.Wide);
                 result.Events.AddRange(applied.Events);
                 var pc = applied.Changed ? PcCommands.Find(parsed.Record.Data, _screen.Buffer) : null;
+                var organizer = applied.Changed && pc is null ? PcCommands.FindOther(parsed.Record.Data, _screen.Buffer) : null;
                 if (_debug)
                 {
-                    result.Events.AddRange(Diagnostics.Explain(parsed.Record, applied, pc is not null));
+                    result.Events.AddRange(Diagnostics.Explain(parsed.Record, applied, pc is not null || organizer is not null));
                     // As the host wrote it: typed-ahead keys haven't gone in yet. A restored screen
                     // may hold what was typed, so it isn't read.
                     if (applied.Changed && parsed.Record.Opcode != Opcode.RestoreScreen)
@@ -398,6 +408,13 @@ public sealed class Connection
                     _pcCommand = true;
                     _screen.KeyboardLocked = true;
                     result.Events.Add(new ConnectionEvent.PcCommand(pc.Command, pc.Wait));
+                }
+                else if (organizer is not null)
+                {
+                    // Answered as STRPCCMD is, with nothing to run.
+                    _pcCommand = true;
+                    _screen.KeyboardLocked = true;
+                    result.Events.Add(new ConnectionEvent.PcRequest(organizer.Function));
                 }
                 foreach (var request in applied.Requests)
                 {

@@ -350,6 +350,10 @@ public sealed class HostSession : IAsyncDisposable
                     // people it is shared with, and never to the server's log.
                     foreach (var frontend in _frontends.Where(f => f.Role == FrontendRole.Owner)) frontend.Outbox.Post(EventMessage(e));
                     break;
+                case ConnectionEvent.PcRequest:
+                    // Said in the owner's session log: the screen it came on isn't shown.
+                    foreach (var frontend in _frontends.Where(f => f.Role == FrontendRole.Owner)) frontend.Outbox.Post(EventMessage(e));
+                    break;
                 case ConnectionEvent.PcCommand:
                     // Only the browser at the keyboard runs it: the person who drove the program
                     // there. With no browser attached, the engine still answers and it is dropped.

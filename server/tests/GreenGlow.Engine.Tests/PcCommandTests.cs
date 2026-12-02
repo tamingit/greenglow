@@ -62,6 +62,29 @@ public class PcCommandTests
             SentRecord(send.Bytes).Data);
     }
 
+    [Fact(DisplayName = "PC Organizer: another request (X'82', at a program's end) is answered with Enter too, and runs nothing")]
+    public void AnswersAnotherOrganizerRequest()
+    {
+        var connection = SignOnConnection();
+        PressAll(connection, Fn("Enter"));
+        // As a real IBM i wrote it: the same field, a null where STRPCCMD has X'80', function X'82', no command.
+        var screen = B(CLEAR, Wtd(0, 0x28,
+                Sba(1, 1), Sf(0x4820, 0x27, 1034),
+                Sba(16, 18), 0x20, Text("PC program not active (placeholder)"),
+                Sba(1, 1), 0x27, 0x00, PcCommands.Header, 0x82, 0x02, 13, 75, 0x00),
+            READ_MDT);
+        var result = connection.Receive(HostRecord(3, screen));
+
+        Assert.Contains(new ConnectionEvent.PcRequest(0x82), result.Events);
+        Assert.DoesNotContain(result.Events, e => e is ConnectionEvent.PcCommand);
+        Assert.DoesNotContain("screen", Types(result));
+        var send = Assert.Single(result.Send);
+        Assert.Equal(OutboundKind.Protocol, send.Kind);
+        var reply = SentRecord(send.Bytes).Data;
+        Assert.Equal(EnterAid, reply[2]);
+        Assert.True(reply.AsSpan().IndexOf(PcCommands.Header) > 0, "the field goes back as written");
+    }
+
     [Fact(DisplayName = "STRPCCMD: answers once the host reads, when the READ comes in a later record")]
     public void WaitsForTheRead()
     {

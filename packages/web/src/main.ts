@@ -811,6 +811,11 @@ function listener(tab: Tab, label: string, target = label): SessionListener {
         setStatus(`${label}: ${event.result.message}.`, event.result.ok ? 'ok' : 'error', tab);
       if (event.type === 'device-in-use') showInUse(tab, target, label, event.deviceName);
       if (event.type === 'pc-command') pcCommand(tab, label, event.command);
+      if (event.type === 'pc-request')
+        logLine(
+          `The IBM i sent a PC program request (code ${event.function.toString(16).toUpperCase()}): answered with Enter, as for STRPCCMD; nothing ran on this PC.`,
+          tab,
+        );
       if (event.type === 'extension') logLine(`${event.extension}: ${event.message}`, tab);
       if (event.type === 'documents') {
         if (event.problem) setStatus(event.problem, 'warn', tab);
