@@ -57,7 +57,7 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - block selection, copy, and paste (the server types pasted text as the user's own keys, never Enter);
   - custom colours and theme files (`themes.ts`);
   - Copy table and Copy entire table;
-  - STRPCCMD (`PcCommand.cs`, `pccommand.ts`): the engine answers the screen with Enter, and the browser at the keyboard shows the command in a dialog to copy into a Run prompt, with a button that opens a web address in it in a new window. Nothing opens or runs by itself. The STRPCCMD screen layout follows tn5250j's behaviour and still needs checking against a real capture;
+  - STRPCCMD (`PcCommand.cs`, `pccommand.ts`): the engine answers the screen with Enter, and the browser at the keyboard shows the command in a dialog to copy into a Run prompt, with a button that opens a web address in it in a new window. Nothing opens or runs by itself. The screen layout and the reply were checked against a capture of ACS;
   - a crosshair rule;
   - screen size modes;
   - the looks: Classic, GreenGlow and Night Shift.
@@ -144,7 +144,7 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
   - `server/tools/GreenGlow.Tools` (C#, dev only, not in the image): `capture`, `replay` and `snapshots`.
   - `tools/` (Node): `dev.ts`, `e2e.ts` and `icons.ts`.
 - **Fake IBM i** (`server/tests/GreenGlow.FakeHost`):
-  - A scripted TN5250E host: a sign-on screen that takes any user and password, a main menu, a three-page list, STRPCCMD screens (options 5 and 6) and device-in-use.
+  - A scripted TN5250E host: a sign-on screen that takes any user and password, a main menu, a three-page list, STRPCCMD screens (options 5 and 6, laid out as a real IBM i's; they accept only Enter with the hidden field sent back) and device-in-use.
   - A Network Print server (`--print-port`), with placeholder spooled files for PRTUSER / Secret12.
   - It listens on loopback unless given `--bind <address>`.
   - It is used by the server and browser tests, and by the demo container (`docker build --target fakehost`).

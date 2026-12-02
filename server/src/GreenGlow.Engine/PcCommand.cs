@@ -1,12 +1,13 @@
-// STRPCCMD (Start PC Command). The IBM i has no 5250 command for it: it writes a screen that
-// begins with a fixed signature, X'80' X'FC' "PCO " X'83' X'80' X'A1' X'80' in EBCDIC, then a
-// flag ('a' when the program doesn't wait for the PC command to end), then the command (123
-// characters to V7R1, 1023 from V7R2). It then waits for the display to answer with Enter,
-// which ACS and tn5250j send once they have started the command.
+// STRPCCMD (Start PC Command). The IBM i has no 5250 command for it: it writes a screen whose
+// row 1 holds a nondisplay field, already modified (MDT on), that begins with a fixed signature,
+// X'80' X'FC' "PCO " X'83' X'80' X'A1' X'80' in EBCDIC, then a flag ('a' when the program
+// doesn't wait for the PC command to end), then the command (123 characters to V7R1, 1023 from
+// V7R2, so the field is 1034 long). The same screen carries "PC program not active" text lower
+// down, which only an emulator that doesn't recognise the field shows. The IBM i then reads the
+// modified fields; ACS answers with Enter, sending the field back as it was written.
 //
-// Not yet checked against a capture from a real IBM i. The layout here follows tn5250j's
-// behaviour; the browser looks for a web address anywhere in the command, so an extra byte
-// before the flag would not stop it from working.
+// Checked against a capture of ACS on V7R2 or later. The search below doesn't depend on the
+// field: it also finds the signature when only an attribute comes before it, as tn5250j reads it.
 
 namespace GreenGlow.Engine;
 

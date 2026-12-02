@@ -31,6 +31,37 @@ public class PcCommandTests
         Assert.Null(connection.Screen.PendingRead);
     }
 
+    /// <summary>
+    /// STRPCCMD's screen as a real IBM i writes it: a nondisplay field at row 1 column 2,
+    /// already modified, 1034 long, holding the signature, flag and command (the rest nulls,
+    /// laid with RA), and the text an emulator that doesn't recognise it shows on rows 16 to 18.
+    /// </summary>
+    private static byte[] RealPcScreen(string command) =>
+        B(CLEAR, Wtd(0, 0x28,
+            Sba(1, 1), Sf(0x4820, 0x27, 1034),
+            Sba(16, 18), 0x20, Text("PC program not active (placeholder)"),
+            Sba(1, 1), 0x27, PcCommands.Signature, PcCommands.NoWait, Text(command),
+            0x02, 13, 75, 0x00),
+          READ_MDT);
+
+    [Fact(DisplayName = "STRPCCMD: answers a real IBM i's screen as ACS does, sending the hidden field back")]
+    public void AnswersTheRealLayout()
+    {
+        var connection = SignOnConnection();
+        PressAll(connection, Fn("Enter"));
+        const string command = "start chrome.exe \"https://example.com/report?a=1\"";
+        var result = connection.Receive(HostRecord(3, RealPcScreen(command)));
+
+        Assert.Contains(new ConnectionEvent.PcCommand(command, false), result.Events);
+        Assert.DoesNotContain("screen", Types(result));
+        var send = Assert.Single(result.Send);
+        Assert.Equal(OutboundKind.Protocol, send.Kind);
+        // The cursor, Enter, then the field from row 1 column 2 as written, trailing nulls dropped.
+        Assert.Equal(
+            B(1, 2, EnterAid, Sba(1, 2), PcCommands.Signature, PcCommands.NoWait, Text(command)),
+            SentRecord(send.Bytes).Data);
+    }
+
     [Fact(DisplayName = "STRPCCMD: answers once the host reads, when the READ comes in a later record")]
     public void WaitsForTheRead()
     {

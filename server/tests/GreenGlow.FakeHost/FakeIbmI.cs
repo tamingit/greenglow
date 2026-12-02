@@ -50,6 +50,8 @@ public sealed class FakeIbmI : IAsyncDisposable
     /// <summary>The web page option 5 opens.</summary>
     public const string PcWebPageUrl = "https://example.com/greenglow-placeholder?page=1";
 
+    private const string PcWebPageCommand = $"rundll32 url.dll,FileProtocolHandler {PcWebPageUrl}";
+
     /// <summary>The PC command option 6 sends.</summary>
     public const string PcProgramCommand = "notepad C:\\placeholder\\notes.txt";
 
@@ -432,8 +434,12 @@ public sealed class FakeIbmI : IAsyncDisposable
 
         if (screen is Screen.PcWebPage or Screen.PcProgram)
         {
-            Log($"PC command answered with AID {aid:x2}");
-            return (Screen.Main, aid == EnterAid ? "PC command started (placeholder)" : "PC command not answered with Enter");
+            // ACS answers Enter and sends the hidden field back as the IBM i wrote it.
+            var command = screen == Screen.PcWebPage ? PcWebPageCommand : PcProgramCommand;
+            var echoed = input.FieldAt(1, 2)?.Contains(command, StringComparison.Ordinal) == true;
+            Log($"PC command answered with AID {aid:x2}{(echoed ? "" : ", without its field")}");
+            return (Screen.Main, aid != EnterAid ? "PC command not answered with Enter"
+                : echoed ? "PC command started (placeholder)" : "PC command answered without its field");
         }
 
         if (screen is Screen.List1 or Screen.List2 or Screen.List3)
@@ -488,7 +494,7 @@ public sealed class FakeIbmI : IAsyncDisposable
     {
         Screen.SignOn => SignOnScreen(message),
         Screen.Wide => WideScreen(),
-        Screen.PcWebPage => PcCommandScreen($"rundll32 url.dll,FileProtocolHandler {PcWebPageUrl}"),
+        Screen.PcWebPage => PcCommandScreen(PcWebPageCommand),
         Screen.PcProgram => PcCommandScreen(PcProgramCommand),
         Screen.List1 or Screen.List2 or Screen.List3 => ListScreen(screen - Screen.List1, message),
         _ => MainScreen(message),
@@ -589,16 +595,30 @@ public sealed class FakeIbmI : IAsyncDisposable
     private const int ListPages = 3;
 
     /// <summary>
-    /// What STRPCCMD writes, as tn5250j reads it: a nondisplay attribute, the signature, the
-    /// flag ('a': the program doesn't wait) and the command, then READ MDT FIELDS.
+    /// What STRPCCMD writes, laid out as a real IBM i's (V7R2 and later) is: a nondisplay field
+    /// at row 1 column 2, already modified, 1034 long, holding the signature, the flag ('a': the
+    /// program doesn't wait) and the command padded to 1023; and on rows 16 to 18 the text an
+    /// emulator that doesn't recognise the screen shows. Then READ MDT FIELDS.
     /// </summary>
     private static byte[] PcCommandScreen(string command) =>
         Screen5250(
             Sba(1, 1),
+            Sf(0x4820, 0x27, PcFieldLength),
+            Sba(16, 18),
+            [0x20],
+            Text("PC program not active (placeholder)"),
+            Sba(18, 18),
+            [0x20],
+            Text("Press Enter to resume (placeholder)"),
+            Sba(1, 1),
             [0x27],
             [0x80, 0xfc, 0xd7, 0xc3, 0xd6, 0x40, 0x83, 0x80, 0xa1, 0x80],
             [0x81],
-            Text(command));
+            Text(command.PadRight(PcFieldLength - 11)));
+
+    /// <summary>The signature (10), the flag (1) and the command (1023).</summary>
+    private const int PcFieldLength = 1034;
+
     private const int ListPageSize = 5;
     private const int ListFirstRow = 7;
 
