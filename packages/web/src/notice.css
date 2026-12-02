@@ -28,6 +28,7 @@
 
 .notice-row {
   display: flex;
+  gap: 0.5rem;
   justify-content: flex-end;
 }
 
@@ -66,7 +67,6 @@
 }
 
 .notice-btn-quiet {
-  margin-right: 0.5rem;
   background: transparent;
   color: var(--page-fg);
 }

@@ -7,7 +7,7 @@
 
 import { ApiError, api } from './admin/api.ts';
 import { button, h } from './admin/dom.ts';
-import { nextRow, type PrinterSystem } from './printer.ts';
+import { autoSignOn, nextRow, type PrinterSystem } from './printer.ts';
 import './files.css';
 
 /** The system the panel is for: the one of the tab showing. */
@@ -187,6 +187,8 @@ export class FilesPanel {
   readonly #body: HTMLElement;
   readonly #status: HTMLElement;
   #current: FilesSystem | undefined;
+  /** Systems the user signed off by hand: the panel doesn't sign on there by itself again. */
+  readonly #signedOff = new Set<string>();
   #recent: string[] = [];
   #ibmUser = '';
   /** The folder listed, once one is. */
@@ -246,7 +248,16 @@ export class FilesPanel {
       const state = await api<FilesState>('GET', this.#path());
       if (generation !== this.#generation) return;
       if (state.signedOn && state.ibmUser) await this.#start(state.ibmUser, generation);
-      else this.#signOnForm(state, system.ibmUser ?? state.suggestedUser ?? '');
+      else if (!this.#signedOff.has(system.name)) {
+        this.#say('Signing on…');
+        const auto = await autoSignOn(this.#path('/signon'), system);
+        if (generation !== this.#generation) return;
+        if (auto.ibmUser) await this.#start(auto.ibmUser, generation);
+        else {
+          this.#signOnForm(state, auto.wanted ?? system.ibmUser ?? state.suggestedUser ?? '');
+          if (auto.failed) this.#say(auto.failed, true);
+        }
+      } else this.#signOnForm(state, system.ibmUser ?? state.suggestedUser ?? '');
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
     }
@@ -364,6 +375,7 @@ export class FilesPanel {
     try {
       const reply = await api<{ ibmUser: string }>('POST', this.#path('/signon'), body);
       if (generation !== this.#generation) return;
+      if (this.#current) this.#signedOff.delete(this.#current.name);
       await this.#start(reply.ibmUser, generation);
     } catch (error) {
       if (generation !== this.#generation) return;
@@ -979,6 +991,7 @@ export class FilesPanel {
       return;
     }
     this.#folder = '';
+    if (this.#current) this.#signedOff.add(this.#current.name);
     await this.show(this.#current, true);
     this.#say('Signed off.');
   }

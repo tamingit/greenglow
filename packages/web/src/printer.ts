@@ -30,6 +30,7 @@ interface PrinterState {
   signedOn: boolean;
   ibmUser: string | null;
   suggestedUser: string | null;
+  logins?: { id: string; ibmUser: string; ready: boolean }[];
 }
 
 /** The system the panel is for: the one of the tab showing. */
@@ -38,6 +39,31 @@ export interface PrinterSystem {
   label: string;
   /** The IBM i user the tab's own session is signed on as, when it is. */
   ibmUser?: string;
+  /** The tab's own session, whose IBM i credential the panel signs on with. */
+  session?: string;
+}
+
+/**
+ * Signs a panel on by itself, with the IBM i credential the tab's session uses (its own login,
+ * else the user's default for the system), as the sign-on popup or a saved login left it.
+ * `ibmUser` when it signed on; `failed` when the IBM i refused it; neither when no password is
+ * to hand, so the panel asks.
+ */
+export async function autoSignOn(
+  path: string,
+  system: PrinterSystem,
+): Promise<{ ibmUser?: string; failed?: string; wanted?: string }> {
+  try {
+    const reply = await api<{ ibmUser: string }>('POST', path, {
+      auto: true,
+      session: system.session,
+    });
+    return { ibmUser: reply.ibmUser };
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'password-needed')
+      return { wanted: (error.data as { ibmUser?: string } | undefined)?.ibmUser ?? undefined };
+    return { failed: (error as Error).message };
+  }
 }
 
 /**
@@ -110,6 +136,8 @@ export class PrinterPanel {
   #current: PrinterSystem | undefined;
   /** Counts what the panel shows, so a late answer for an earlier system is dropped. */
   #generation = 0;
+  /** Systems the user signed off by hand: the panel doesn't sign on there by itself again. */
+  readonly #signedOff = new Set<string>();
 
   constructor(root: HTMLElement, closed: () => void) {
     this.#root = root;
@@ -165,13 +193,25 @@ export class PrinterPanel {
       if (generation !== this.#generation) return;
       const view = printerView(system, state.signedOn ? state.ibmUser : null);
       if (view.list) await this.#list(generation);
-      else if (view.other && view.user)
+      else if (!state.signedOn && !this.#signedOff.has(system.name)) {
+        this.#say('Signing on…');
+        const auto = await autoSignOn(this.#path('/signon'), system);
+        if (generation !== this.#generation) return;
+        if (auto.ibmUser) await this.#list(generation);
+        else
+          this.#signOnForm(
+            auto.wanted ?? view.user ?? state.suggestedUser ?? '',
+            auto.failed ?? '',
+            auto.failed !== undefined,
+            state.logins,
+          );
+      } else if (view.other && view.user)
         this.#signOnForm(
           view.user,
           `Printer output on ${system.label} is signed on as ${view.other}. Sign on as ${view.user} for this session's spooled files.`,
           false,
         );
-      else this.#signOnForm(view.user ?? state.suggestedUser ?? '');
+      else this.#signOnForm(view.user ?? state.suggestedUser ?? '', '', false, state.logins);
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
     }
@@ -191,7 +231,10 @@ export class PrinterPanel {
 
   #fail(error: unknown): void {
     if (error instanceof ApiError && error.code === 'signon-needed') {
-      this.#signOnForm('', error.message);
+      // Signs on again by itself where it can (the print server's sign-on ended), else asks.
+      void this.show(this.#current, true).then(() => {
+        if (this.#body.querySelector('form')) this.#say(error.message, true);
+      });
       return;
     }
     this.#say((error as Error).message, true);
@@ -201,7 +244,25 @@ export class PrinterPanel {
     return `api/printer/${encodeURIComponent(this.#current?.name ?? '')}${rest}`;
   }
 
-  #signOnForm(user: string, message = '', error = message !== ''): void {
+  #signOnForm(
+    user: string,
+    message = '',
+    error = message !== '',
+    logins: PrinterState['logins'] = [],
+  ): void {
+    const generation = this.#generation;
+    // A saved login with its password to hand signs on with one press.
+    const quick = (logins ?? [])
+      .filter((login) => login.ready)
+      .map((login) => {
+        const go = button(
+          `Sign on as ${login.ibmUser}`,
+          () => void this.#signOn({ login: login.id }, generation),
+          'printer-btn printer-primary',
+        );
+        go.title = 'With your saved login';
+        return go;
+      });
     const userBox = h('input', {
       class: 'printer-input',
       id: 'printer-user',
@@ -249,20 +310,26 @@ export class PrinterPanel {
       const password = passwordBox.value;
       passwordBox.value = '';
       submit.disabled = true;
-      void this.#signOn(userBox.value.trim(), password).finally(() => {
+      void this.#signOn({ user: userBox.value.trim(), password }).finally(() => {
         submit.disabled = false;
       });
     });
-    this.#body.replaceChildren(form);
+    this.#body.replaceChildren(
+      ...(quick.length > 0
+        ? [h('div', { class: 'files-logins', 'aria-label': 'Saved logins' }, ...quick)]
+        : []),
+      form,
+    );
     this.#say(message, error);
-    (user ? passwordBox : userBox).focus();
+    if (quick.length > 0) quick[0]?.focus();
+    else (user ? passwordBox : userBox).focus();
   }
 
-  async #signOn(user: string, password: string): Promise<void> {
-    const generation = this.#generation;
+  async #signOn(body: Record<string, unknown>, generation = this.#generation): Promise<void> {
     this.#say('Signing on…');
     try {
-      await api('POST', this.#path('/signon'), { user, password });
+      await api('POST', this.#path('/signon'), body);
+      if (this.#current) this.#signedOff.delete(this.#current.name);
       if (generation !== this.#generation) return;
       await this.#list(generation);
     } catch (error) {
@@ -390,6 +457,7 @@ export class PrinterPanel {
       this.#fail(error);
       return;
     }
+    if (this.#current) this.#signedOff.add(this.#current.name);
     this.#signOnForm(this.#current?.ibmUser ?? '', 'Signed off.', false);
   }
 }

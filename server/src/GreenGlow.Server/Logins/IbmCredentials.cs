@@ -1,4 +1,6 @@
+using GreenGlow.Server.Auth;
 using GreenGlow.Server.Configuration;
+using GreenGlow.Server.Sessions;
 
 namespace GreenGlow.Server.Logins;
 
@@ -27,5 +29,17 @@ public sealed class IbmCredentials(IbmLogins logins)
         return found.Password is { } password
             ? (new IbmCredential(found.Id, found.IbmUser, password), found.IbmUser)
             : (null, sessionLogin is null ? null : found.IbmUser);
+    }
+
+    /// <summary>
+    /// For the Printer and Files panels: the credential of the tab's session (one of the user's own
+    /// on that system, by its ID), else the user's default for the system.
+    /// </summary>
+    public Task<(IbmCredential? Credential, string? Wanted)> ForPanelAsync(CurrentUser user, Target target, Guid? sessionId,
+        SessionManager sessions)
+    {
+        var session = sessionId is { } id ? sessions.Find(id) : null;
+        var login = session is not null && session.Owner.Id == user.Id && session.Target.Name == target.Name ? session.LoginId : null;
+        return ForAsync(user.Id, target, login);
     }
 }

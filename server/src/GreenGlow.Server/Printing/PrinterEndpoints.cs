@@ -19,7 +19,9 @@ public static partial class PrinterEndpoints
     /// <param name="Login">One of the user's saved logins for the system, in place of a typed user and password.</param>
     /// <param name="Save">Keep the typed user and password as a saved login, once the IBM i accepted them.</param>
     /// <param name="Remember">With Save: also keep the password (sealed) in the database.</param>
-    public sealed record SignOnRequest(string? User, string? Password, Guid? Login = null, bool? Save = null, bool? Remember = null);
+    /// <param name="Auto">Sign on with the IBM i credential the session (Session, the tab's) uses, else the user's default for the system.</param>
+    public sealed record SignOnRequest(string? User, string? Password, Guid? Login = null, bool? Save = null, bool? Remember = null,
+        bool? Auto = null, Guid? Session = null);
 
     [GeneratedRegex("^[0-9a-f]{24}$")]
     private static partial Regex FileId();
@@ -51,7 +53,7 @@ public static partial class PrinterEndpoints
         });
 
         printer.MapPost("/signon", async (string connection, SignOnRequest request, HttpContext context, Access access,
-            PrintSessions prints, Logins.IbmLogins logins) =>
+            PrintSessions prints, Logins.IbmLogins logins, Logins.IbmCredentials credentials, SessionManager sessions) =>
         {
             var user = CurrentUser.From(context.User)!;
             var target = await access.FindAsync(user, connection);
@@ -65,17 +67,26 @@ public static partial class PrinterEndpoints
                     return Results.Conflict(new { error = "password-needed", message = $"Type the password for {login.Value.IbmUser}." });
                 (ibmUser, password) = (login.Value.IbmUser, login.Value.Password);
             }
+            var saved = request.Login is not null;
+            if (request.Auto == true)
+            {
+                // No password to hand: the panel shows its sign-on, offering the user it names.
+                var (credential, wanted) = await credentials.ForPanelAsync(user, target, request.Session, sessions);
+                if (credential is null)
+                    return Results.Conflict(new { error = "password-needed", message = "Sign on with your IBM i user and password.", ibmUser = wanted });
+                (ibmUser, password, saved) = (credential.User, credential.Password, true);
+            }
             try
             {
                 var session = await prints.SignOnAsync(user, target, ClientAddress.Of(context), ibmUser, password, context.RequestAborted);
-                if (request.Login is null && request.Save == true)
+                if (!saved && request.Save == true)
                     await logins.SaveAsync(user.Id, target, session.IbmUser, password, request.Remember);
                 return Results.Json(new { signedOn = true, ibmUser = session.IbmUser });
             }
             catch (SignOnException e)
             {
                 // A saved login the IBM i no longer takes is dropped, so it is never tried twice.
-                if (request.Login is not null
+                if (saved
                     && e.Failure is SignOnFailure.WrongPassword or SignOnFailure.WrongPasswordDisabled or SignOnFailure.PasswordExpired)
                     await logins.RefusedAsync(user.Id, target, ibmUser);
                 return Logins.LoginEndpoints.Failure(e);

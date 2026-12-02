@@ -45,6 +45,30 @@ public sealed class PrinterTests
     }
 
     [Fact]
+    public async Task SignsOnByItselfWithTheUsersDefaultIbmLogin()
+    {
+        await using var fake = await FakeNetworkPrint.StartAsync();
+        using var factory = Factory(fake);
+        var client = await factory.SignedInClientAsync();
+
+        // No IBM i login to hand: the panel asks.
+        var asked = await client.PostAsJsonAsync($"{Url}/signon", new { auto = true });
+        Assert.Equal(HttpStatusCode.Conflict, asked.StatusCode);
+        Assert.Equal("password-needed", (await asked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+
+        // As the sign-on popup leaves it: the user's default for the system, its password in memory.
+        var userId = (await Json(await client.GetAsync("/api/me"))).GetProperty("id").GetString()!;
+        var target = new Configuration.Target("test", "Test", false, "127.0.0.1", 1);
+        var logins = factory.Services.GetRequiredService<Logins.IbmLogins>();
+        var login = await logins.SaveAsync(userId, target, "prtuser", FakeNetworkPrint.DefaultPassword, remember: false);
+        await logins.SetDefaultAsync(userId, target, login.Id);
+
+        var signedOn = await Json(await client.PostAsJsonAsync($"{Url}/signon", new { auto = true, session = Guid.NewGuid() }));
+        Assert.Equal("PRTUSER", signedOn.GetProperty("ibmUser").GetString());
+        Assert.True((await Json(await client.GetAsync(Url))).GetProperty("signedOn").GetBoolean());
+    }
+
+    [Fact]
     public async Task SignsOnListsOpensAPdfAndSignsOff()
     {
         await using var fake = await FakeNetworkPrint.StartAsync();

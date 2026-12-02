@@ -1096,7 +1096,14 @@ async function connect(
   if (tab === active) followPrinter();
   saveTarget(target);
   // An extension here needs the IBM i: sign the session on with the user's IBM i sign-on.
-  if (!login && !demo && targets.get(target)?.signOnFirst) login = await loginFor(tab, target);
+  if (!login && !demo && targets.get(target)?.signOnFirst) {
+    login = await loginFor(tab, target);
+    // Not optional here: cancelled, no session opens.
+    if (!login) {
+      setStatus(`Not connected: the sign-on to ${labelOf(target)} was cancelled.`, 'idle', tab);
+      return;
+    }
+  }
   let info;
   let unsigned: string | undefined;
   try {
@@ -1118,11 +1125,12 @@ async function connect(
             })
           : undefined;
       if (asked) info = await openSession(target, spare, asked.id);
-      else {
-        unsigned =
-          error.code === 'password-needed'
-            ? `Sign on as ${login.ibmUser ?? 'the saved user'} at the sign-on screen.`
-            : 'The saved login isn’t there any more: sign on at the sign-on screen.';
+      else if (error.code === 'password-needed') {
+        // Cancelled: no session opens.
+        setStatus(`Not connected: the sign-on to ${labelOf(target)} was cancelled.`, 'idle', tab);
+        return;
+      } else {
+        unsigned = 'The saved login isn’t there any more: sign on at the sign-on screen.';
         info = await openSession(target, spare);
       }
     }
@@ -1537,6 +1545,7 @@ function printerSystem(): PrinterSystem | undefined {
     name: target.name,
     label: target.label ?? target.name,
     ibmUser: mine?.ibmUser ?? undefined,
+    session: mine?.id,
   };
 }
 

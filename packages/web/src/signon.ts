@@ -90,7 +90,7 @@ async function open(o: Parameters<typeof askSignOn>[0]): Promise<SignOnLogin | u
     changing.hidden = true;
     const status = h('p', { class: 'notice-status', role: 'status' });
     const signOn = button('Sign on', () => void submit(), 'notice-btn notice-btn-primary');
-    const later = button('Not now', () => dialog.close(), 'notice-btn');
+    const cancel = button('Cancel', () => dialog.close(), 'notice-btn notice-btn-quiet');
     const form = h(
       'form',
       { class: 'notice-form' },
@@ -106,7 +106,7 @@ async function open(o: Parameters<typeof askSignOn>[0]): Promise<SignOnLogin | u
           )
         : null,
       status,
-      h('div', { class: 'notice-row' }, later, signOn),
+      h('div', { class: 'notice-row' }, cancel, signOn),
     );
     form.addEventListener('submit', (event) => {
       event.preventDefault();
