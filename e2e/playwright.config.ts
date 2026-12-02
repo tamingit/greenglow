@@ -12,7 +12,12 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: '../test-results/e2e-report' }]],
+  // Under CI, failures are also printed as GitHub annotations, named on the run's page.
+  reporter: [
+    ['list'],
+    ['html', { open: 'never', outputFolder: '../test-results/e2e-report' }],
+    ...(process.env.CI ? [['github'] as ['github']] : []),
+  ],
   outputDir: '../test-results/e2e',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5097',

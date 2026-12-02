@@ -1,13 +1,15 @@
 name: Release
 
-# Runs every check, then builds the image and pushes it to GitHub's container registry:
+# Runs every check (for main and releases), then builds the image and pushes it to GitHub's
+# container registry:
 #
 # Published releases (the commit must be on main):
 #   vX.Y.Z-beta[.N]  ->  ghcr.io/tamingit/greenglow:X.Y.Z-beta[.N]  and  :beta
 #   vX.Y.Z           ->  ghcr.io/tamingit/greenglow:X.Y.Z           and  :prod
 #   Any other release tag is refused.
 #
-# Branch pushes, main included:
+# Branch pushes, main included (only main runs the checks first; other branches build at once,
+# and their pull requests run the checks: ci.yml):
 #   feature/login    ->  ghcr.io/tamingit/greenglow:feature-login   and  :preview-sha-<commit>
 #   A branch whose name would be a release tag (prod, beta, 1.2.3 ...) is refused.
 #
@@ -93,9 +95,11 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
+  # Releases and main only: a push to another branch builds its image without them.
   check:
     name: Run every check
     needs: prepare
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -112,9 +116,14 @@ jobs:
       - name: Run the checks
         run: docker run --rm greenglow-ci
 
+  # After the checks pass, or at once where they don't run (a branch other than main).
   publish:
     name: Build and push the image
     needs: [prepare, check]
+    if: >-
+      !cancelled() &&
+      needs.prepare.result == 'success' &&
+      (needs.check.result == 'success' || needs.check.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

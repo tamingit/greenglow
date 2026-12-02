@@ -105,7 +105,7 @@ gh release create v1.2.0 --target main --generate-notes                       # 
 docker pull ghcr.io/tamingit/greenglow:feature-login                          # a branch's latest push
 ```
 
-- **Checks first:** every check in `ci/Dockerfile` (`npm run ci`, browser tests included) must pass before anything is pushed.
+- **Checks first:** for a release or a push to main, every check in `ci/Dockerfile` (`npm run ci`, browser tests included) must pass before anything is pushed. A push to another branch builds its image without them, for trying it; its pull request runs them before it merges.
 - **Refused:** any other release tag, and any release whose commit isn't on main. So is a branch whose name would be a release's tag (`prod`, `beta`, `latest`, `1.2.3`). Nothing is built for them.
 - **Cleaned up:** every night, preview images that haven't been updated for 30 days are deleted, unless a release also carries them. Running the workflow by hand (Actions, Release, Run workflow) lists what would be deleted; turn off `dry_run` to delete it.
 - **Kept:** each version keeps its own image tag, so you can go back to one.
