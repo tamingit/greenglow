@@ -17,6 +17,7 @@ using GreenGlow.Server.Files;
 using GreenGlow.Server.Printing;
 using GreenGlow.Server.Relay;
 using GreenGlow.Server.Sessions;
+using GreenGlow.Server.Themes;
 using GreenGlow.Server.Web;
 
 // The container's HEALTHCHECK: the runtime image has no curl or wget.
@@ -74,6 +75,7 @@ builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(s => new 
     o.XmlRepository = new DbKeyRepository(s.GetRequiredService<IDbContextFactory<GreenGlowDb>>())));
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<BrandStore>();
+builder.Services.AddSingleton<ThemeCatalog>();
 builder.Services.AddSingleton<BrandSetup>();
 builder.Services.AddSingleton<ConnectionLogger>();
 builder.Services.AddSingleton<TargetCatalog>();
@@ -254,10 +256,12 @@ api.AddEndpointFilter(async (context, next) =>
     context.HttpContext.Response.Headers.CacheControl = "no-store";
     return await next(context);
 });
-api.MapGet("/me", (HttpContext context, SettingsStore settings) =>
+api.MapGet("/me", async (HttpContext context, SettingsStore settings, UserStore users) =>
     CurrentUser.From(context.User) is { } user
         ? Results.Json(new
         {
+            // The whole page light or dark, or null to follow the system's setting.
+            appearance = (await users.FindAsync(user.Id))?.Appearance,
             id = user.Id,
             upn = user.Upn,
             name = user.Name,
@@ -271,6 +275,21 @@ api.MapGet("/me", (HttpContext context, SettingsStore settings) =>
             maxFrontends = settings.MaxFrontendsPerSession,
         })
         : Results.Unauthorized());
+// Light or dark for the whole page, kept for the user wherever they sign in; null follows the system.
+api.MapPut("/me/appearance", async (AppearanceRequest request, HttpContext context, IDbContextFactory<GreenGlowDb> dbs) =>
+{
+    if (request.Appearance is not (null or "light" or "dark"))
+        return Results.BadRequest(new { error = "appearance", message = "The appearance is light, dark or null (the system's)." });
+    var user = CurrentUser.From(context.User)!;
+    await using var db = await dbs.CreateDbContextAsync();
+    if (await db.Users.FindAsync(user.Id) is not { } row) return Results.NotFound();
+    if (row.Appearance != request.Appearance)
+    {
+        row.Appearance = request.Appearance;
+        await db.SaveChangesAsync();
+    }
+    return Results.NoContent();
+});
 // Only the connections this user may use; names and labels, never hosts.
 api.MapGet("/targets", async (HttpContext context, Access access, HostConnector connector, IDbContextFactory<GreenGlowDb> dbs) =>
 {
@@ -291,6 +310,8 @@ api.MapGet("/targets", async (HttpContext context, Access access, HostConnector 
             verified = connector.VerifiesFor(t),
             t.Color,
             myColor = mine.GetValueOrDefault(t.Name),
+            // The theme a new session starts in, or null for the page's default.
+            t.Theme,
         }),
     });
 });
@@ -318,6 +339,9 @@ api.MapPut("/targets/{name}/color", async (string name, ColorRequest request, Ht
 app.MapSessionEndpoints(api);
 app.Map("/ws/user", UserFeed.AttachAsync).RequireAuthorization();
 api.MapMacroEndpoints(sharing: !demo.Enabled);
+api.MapThemeEndpoints();
+// Saved logins aren't offered in demo mode, so a saved session there never has one.
+api.MapSavedSessionEndpoints(logins: !demo.Enabled);
 api.MapPrinterEndpoints();
 api.MapFileEndpoints();
 // Sharing, the directory and administration need real people: none of them in demo mode.
@@ -344,3 +368,6 @@ public partial class Program;
 
 /// <summary>PUT /api/targets/{name}/color: #rrggbb, or null for the system's colour.</summary>
 public sealed record ColorRequest(string? Color);
+
+/// <summary>PUT /api/me/appearance: light, dark, or null to follow the system.</summary>
+public sealed record AppearanceRequest(string? Appearance);

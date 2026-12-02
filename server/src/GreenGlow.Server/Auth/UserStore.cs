@@ -114,7 +114,7 @@ public sealed class UserStore(IDbContextFactory<GreenGlowDb> dbs, TimeProvider c
     }
 
     /// <summary>
-    /// Marks users for removal with their colours, saved IBM i logins, macros and macro keys,
+    /// Marks users for removal with their colours, saved IBM i logins, saved sessions, macros and macro keys,
     /// one row at a time so each delete is journalled for the other nodes. Connection log rows
     /// are kept. The caller saves.
     /// </summary>
@@ -123,6 +123,7 @@ public sealed class UserStore(IDbContextFactory<GreenGlowDb> dbs, TimeProvider c
         var ids = users.Select(u => u.Id).ToList();
         db.UserColors.RemoveRange(await db.UserColors.Where(c => ids.Contains(c.UserId)).ToListAsync());
         db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => ids.Contains(l.UserId)).ToListAsync());
+        db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => ids.Contains(s.UserId)).ToListAsync());
         db.MacroKeys.RemoveRange(await db.MacroKeys.Where(k => ids.Contains(k.UserId)).ToListAsync());
         var macros = await db.Macros.Include(m => m.Shares).Where(m => ids.Contains(m.OwnerUserId)).ToListAsync();
         var macroIds = macros.Select(m => m.Id).ToList();

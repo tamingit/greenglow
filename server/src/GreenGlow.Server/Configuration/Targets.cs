@@ -6,8 +6,9 @@ namespace GreenGlow.Server.Configuration;
 /// <param name="MaxSessionsPerUser">Most host sessions one user may have open on it at once.</param>
 /// <param name="IsTest">A test system, where automated sign-on tests may run.</param>
 /// <param name="UsePortMapper">Ask the IBM i's port mapper (449) where its host servers listen, instead of IBM's default ports.</param>
+/// <param name="Theme">The theme a new session on it starts in, or null for the page's default.</param>
 public sealed record Target(string Name, string Label, bool Secure, string Host, int Port, int MaxSessionsPerUser = 3, bool IsTest = false,
-    string? Color = null, string? TrustedCaPem = null, string? TrustedName = null, bool UsePortMapper = false);
+    string? Color = null, string? TrustedCaPem = null, string? TrustedName = null, bool UsePortMapper = false, string? Theme = null);
 
 public sealed class ConfigException(string message) : Exception(message);
 

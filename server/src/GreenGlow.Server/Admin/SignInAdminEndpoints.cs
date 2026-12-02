@@ -182,7 +182,7 @@ public static class SignInAdminEndpoints
             return Results.Json(Describe((await users.FindAsync(id))!, config));
         });
 
-        // With everything of theirs: colours, saved logins, macros. The connection log keeps its rows.
+        // With everything of theirs: colours, saved logins, saved sessions, macros. The connection log keeps its rows.
         admin.MapDelete("/users/{id}", async (string id, HttpContext context, UserStore users, CredentialVault vault) =>
         {
             var user = await users.FindAsync(id);

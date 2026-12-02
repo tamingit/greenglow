@@ -51,6 +51,31 @@ public sealed class ClusterTests
     }
 
     [Fact]
+    public async Task ThemesAndAConnectionsDefaultThemeReachTheOtherNode()
+    {
+        await using var cluster = new TestCluster();
+        cluster.Start(1);
+        cluster.Start(2);
+        var one = await cluster.AdminAsync(1);
+        var two = await cluster.AdminAsync(2);
+
+        var theme = (await JsonAsync(await one.PostAsJsonAsync("/api/admin/themes", new { name = "Harbour", color = "#1f6f8b" })))
+            .GetProperty("id").GetString();
+        await one.PutAsJsonAsync("/api/admin/themes/pink", new { hidden = true });
+        var made = await JsonAsync(await one.PostAsJsonAsync("/api/admin/connections", new { name = "prod", url = "tls://prod.example.com:992" }));
+        await cluster.SettleAsync();
+        // The theme is there before the connection is given it on the other node.
+        await JsonAsync(await two.PutAsJsonAsync($"/api/admin/connections/{made.GetProperty("id").GetGuid()}", new { theme }));
+        await cluster.SettleAsync();
+
+        var themes = (await JsonAsync(await two.GetAsync("/api/admin/themes"))).GetProperty("themes").EnumerateArray().ToList();
+        Assert.Contains(themes, t => t.GetProperty("name").GetString() == "Harbour");
+        Assert.True(themes.Single(t => t.GetProperty("id").GetString() == "pink").GetProperty("hidden").GetBoolean());
+        Assert.Equal(theme, (await ConnectionsAsync(one)).Single(c => c.GetProperty("name").GetString() == "prod")
+            .GetProperty("theme").GetString());
+    }
+
+    [Fact]
     public async Task SeededConnectionsAreTheSameRowOnEveryNode()
     {
         await using var cluster = new TestCluster();

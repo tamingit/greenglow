@@ -3,6 +3,7 @@ using GreenGlow.Server.Auth;
 using GreenGlow.Server.Configuration;
 using GreenGlow.Server.Data;
 using GreenGlow.Server.Sessions;
+using GreenGlow.Server.Themes;
 using Microsoft.EntityFrameworkCore;
 
 namespace GreenGlow.Server.Admin;
@@ -22,7 +23,8 @@ public static class ConnectionEndpoints
         bool? Enabled,
         int? SortOrder,
         string? Color = null,
-        bool? UsePortMapper = null);
+        bool? UsePortMapper = null,
+        string? Theme = null);
 
     public sealed record GrantRequest(string? Type, string? Id, string? Name);
 
@@ -44,8 +46,9 @@ public static class ConnectionEndpoints
         });
 
         admin.MapPost("/connections", async (ConnectionRequest request, IDbContextFactory<GreenGlowDb> dbs, TimeProvider clock,
-            Relay.HostConnector connector) =>
+            Relay.HostConnector connector, ThemeCatalog themes) =>
         {
+            if (await ThemeProblemAsync(request, themes) is { } themeProblem) return themeProblem;
             var name = request.Name?.Trim() ?? "";
             if (!TargetParser.IsValidName(name))
                 return Problem("name", "The name must start with a letter and use lowercase letters, digits and dashes (up to 32).");
@@ -62,8 +65,9 @@ public static class ConnectionEndpoints
         });
 
         admin.MapPut("/connections/{id:guid}", async (Guid id, ConnectionRequest request, IDbContextFactory<GreenGlowDb> dbs,
-            SessionManager sessions, TimeProvider clock, Relay.HostConnector connector) =>
+            SessionManager sessions, TimeProvider clock, Relay.HostConnector connector, ThemeCatalog themes) =>
         {
+            if (await ThemeProblemAsync(request, themes) is { } themeProblem) return themeProblem;
             await using var db = await dbs.CreateDbContextAsync();
             var connection = await db.Connections.Include(c => c.Grants).FirstOrDefaultAsync(c => c.Id == id);
             if (connection is null) return Results.NotFound();
@@ -84,6 +88,7 @@ public static class ConnectionEndpoints
             if (connection is null) return Results.NotFound();
             db.UserColors.RemoveRange(await db.UserColors.Where(c => c.ConnectionId == id).ToListAsync());
             db.IbmLogins.RemoveRange(await db.IbmLogins.Where(l => l.ConnectionId == id).ToListAsync());
+            db.SavedSessions.RemoveRange(await db.SavedSessions.Where(s => s.ConnectionId == id).ToListAsync());
             db.Connections.Remove(connection);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -196,8 +201,16 @@ public static class ConnectionEndpoints
                 return Problem("color", "The colour must be #rrggbb.");
             connection.Color = SystemColor.Parse(color);
         }
+        // An empty theme goes back to the page's default; ThemeProblemAsync checked any other.
+        if (request.Theme is { } theme) connection.Theme = theme.Length == 0 ? null : theme;
         return null;
     }
+
+    /// <summary>A theme the request names that users can't pick.</summary>
+    private static async Task<IResult?> ThemeProblemAsync(ConnectionRequest request, ThemeCatalog themes) =>
+        request.Theme is { Length: > 0 } theme && !await themes.IsVisibleAsync(theme)
+            ? Problem("theme", "There is no such theme, or it is hidden.")
+            : null;
 
     internal static IResult Problem(string field, string message) =>
         Results.BadRequest(new { error = field, message });
@@ -219,6 +232,7 @@ public static class ConnectionEndpoints
         sortOrder = c.SortOrder,
         usePortMapper = c.UsePortMapper,
         color = c.Color,
+        theme = c.Theme,
         // tls://: whether its certificate is checked, and the CA trusted for it alone, if any.
         verified = c.Secure && (serverCa || c.TrustedCaPem is not null),
         trust = c.TrustedCaPem is null ? null : DescribeTrust(c),

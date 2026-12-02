@@ -133,6 +133,9 @@ namespace GreenGlow.Server.Data.Migrations
                     b.Property<bool>("AdminFromIbmI")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Appearance")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Disabled")
                         .HasColumnType("INTEGER");
 
@@ -173,6 +176,42 @@ namespace GreenGlow.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("GreenGlow.Server.Data.ColorTheme", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Dark")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Light")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Themes", (string)null);
                 });
 
             modelBuilder.Entity("GreenGlow.Server.Data.ConnectionGrant", b =>
@@ -310,6 +349,9 @@ namespace GreenGlow.Server.Data.Migrations
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Theme")
+                        .HasColumnType("TEXT");
 
                     b.Property<long?>("TrustedAt")
                         .HasColumnType("INTEGER");
@@ -468,6 +510,56 @@ namespace GreenGlow.Server.Data.Migrations
                     b.ToTable("MacroShares");
                 });
 
+            modelBuilder.Entity("GreenGlow.Server.Data.SavedSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FontSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("LoginId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("RuleLine")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScreenSize")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Theme")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectionId");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("SavedSessions");
+                });
+
             modelBuilder.Entity("GreenGlow.Server.Data.SessionShare", b =>
                 {
                     b.Property<Guid>("Id")
@@ -620,6 +712,17 @@ namespace GreenGlow.Server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Macro");
+                });
+
+            modelBuilder.Entity("GreenGlow.Server.Data.SavedSession", b =>
+                {
+                    b.HasOne("GreenGlow.Server.Data.HostConnection", "Connection")
+                        .WithMany()
+                        .HasForeignKey("ConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Connection");
                 });
 
             modelBuilder.Entity("GreenGlow.Server.Data.ShareRecipient", b =>

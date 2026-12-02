@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace GreenGlow.Server.Data;
 
 /// <summary>
-/// The server's SQLite database: settings, users, connections, grants, logs, shares, macros and
-/// sign-in keys, and the sync journal that copies them between nodes.
+/// The server's SQLite database: settings, users, connections, grants, logs, shares, macros,
+/// themes, saved sessions and sign-in keys, and the sync journal that copies them between nodes.
 /// </summary>
 public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbContext(options)
 {
@@ -31,6 +31,8 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
     public DbSet<Macro> Macros => Set<Macro>();
     public DbSet<MacroShare> MacroShares => Set<MacroShare>();
     public DbSet<MacroKey> MacroKeys => Set<MacroKey>();
+    public DbSet<ColorTheme> Themes => Set<ColorTheme>();
+    public DbSet<SavedSession> SavedSessions => Set<SavedSession>();
     public DbSet<SigningKey> SigningKeys => Set<SigningKey>();
     public DbSet<SyncVersion> SyncVersions => Set<SyncVersion>();
     public DbSet<SyncChange> SyncChanges => Set<SyncChange>();
@@ -113,6 +115,19 @@ public sealed class GreenGlowDb(DbContextOptions<GreenGlowDb> options) : DbConte
         {
             key.HasIndex(k => new { k.UserId, k.Keys }).IsUnique();
             key.HasOne(k => k.Macro).WithMany().HasForeignKey(k => k.MacroId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<ColorTheme>(theme =>
+        {
+            theme.ToTable("Themes");
+            theme.Property(t => t.Name).UseCollation("NOCASE");
+            theme.HasIndex(t => t.Name).IsUnique();
+        });
+        model.Entity<SavedSession>(saved =>
+        {
+            saved.Property(s => s.Name).UseCollation("NOCASE");
+            saved.HasIndex(s => new { s.UserId, s.Name }).IsUnique();
+            saved.HasOne(s => s.Connection).WithMany().HasForeignKey(s => s.ConnectionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<SigningKey>().HasKey(k => k.Name);

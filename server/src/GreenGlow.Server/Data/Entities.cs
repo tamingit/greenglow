@@ -63,6 +63,9 @@ public sealed class AppUser
 
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
+
+    /// <summary>The whole page light or dark ("light", "dark"), or null to follow the system's setting.</summary>
+    public string? Appearance { get; set; }
 }
 
 /// <summary>An IBM i system users may open sessions on.</summary>
@@ -99,6 +102,12 @@ public sealed class HostConnection
 
     /// <summary>The system's colour (#rrggbb) on the page, or none; users may choose their own.</summary>
     public string? Color { get; set; }
+
+    /// <summary>
+    /// The theme a new session on it starts in (a built-in's name such as "green", or a
+    /// ColorTheme's ID), or null for the page's default. A user may pick another per session.
+    /// </summary>
+    public string? Theme { get; set; }
 
     /// <summary>
     /// For tls://: a CA an administrator trusted for this connection only (PEM), as well as the
@@ -155,6 +164,68 @@ public sealed class UserConnectionColor
 
     /// <summary>#rrggbb.</summary>
     public required string Color { get; set; }
+}
+
+/// <summary>
+/// A named colour theme an administrator added, next to the built-in ones (Themes/ThemeCatalog):
+/// a base colour the page derives a light and a dark palette from, and colours fine-tuned in
+/// either.
+/// </summary>
+public sealed class ColorTheme
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>Unique, ignoring case, among these and the built-in themes.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>#rrggbb.</summary>
+    public required string Color { get; set; }
+
+    /// <summary>Fine-tuned colours for the light palette: a JSON object of token to #rrggbb.</summary>
+    public string Light { get; set; } = "{}";
+
+    /// <summary>The same for the dark palette.</summary>
+    public string Dark { get; set; } = "{}";
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// A session a user saved by name: the connection, how the session looks (theme, rule line,
+/// screen size) and, optionally, one of their saved logins to sign on with.
+/// </summary>
+public sealed class SavedSession
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string UserId { get; set; }
+
+    /// <summary>Unique per user, ignoring case.</summary>
+    public required string Name { get; set; }
+
+    public Guid ConnectionId { get; set; }
+    public HostConnection? Connection { get; set; }
+
+    /// <summary>The theme, as HostConnection.Theme names one; null for the connection's.</summary>
+    public string? Theme { get; set; }
+
+    /// <summary>off, crosshair, horizontal or vertical.</summary>
+    public string RuleLine { get; set; } = "off";
+
+    /// <summary>scale, stretch or fixed.</summary>
+    public string ScreenSize { get; set; } = "scale";
+
+    /// <summary>The font size, in pixels, for a fixed screen size.</summary>
+    public int? FontSize { get; set; }
+
+    /// <summary>
+    /// One of the user's saved logins for the connection (IbmLogin) to sign on with, or none.
+    /// Not a foreign key: a login removed later only means the session opens at the sign-on screen.
+    /// </summary>
+    public Guid? LoginId { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 public enum PrincipalType

@@ -1,5 +1,6 @@
 using GreenGlow.Server.Auth;
 using GreenGlow.Server.People;
+using GreenGlow.Server.Themes;
 using GreenGlow.Server.Web;
 
 namespace GreenGlow.Server.Admin;
@@ -53,6 +54,7 @@ public static class AdminEndpoints
         admin.MapNodeEndpoints();
         admin.MapSignInAdminEndpoints();
         admin.MapBrandingEndpoints();
+        admin.MapThemeAdminEndpoints();
 
         admin.MapGet("/directory/groups", (string? q, IDirectory directory, ILogger<IDirectory> log) =>
                 Directory(log, async () => Results.Json(new { groups = await directory.SearchGroupsAsync(q ?? "") })))
