@@ -81,6 +81,13 @@ builder.Services.AddSingleton(ConnectionDebug.From(builder.Configuration));
 builder.Services.AddSingleton(builder.Configuration.GetSection("Extensions").Get<GreenGlow.Server.Extensions.ExtensionOptions>() ?? new());
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.ExtensionCatalog>();
 builder.Services.AddSingleton<GreenGlow.Server.Extensions.ExtensionAccess>();
+builder.Services.AddSingleton<GreenGlow.Server.Extensions.Documents>();
+builder.Services.AddSingleton<GreenGlow.Server.Extensions.IQueryRunner, GreenGlow.Server.Extensions.OdbcQueryRunner>();
+builder.Services.AddSingleton(s => new GreenGlow.Server.Extensions.SessionExtensions.Services(
+    s.GetRequiredService<IbmCredentials>(), s.GetRequiredService<IbmLogins>(), s.GetRequiredService<GreenGlow.Server.Extensions.Documents>(),
+    s.GetRequiredService<GreenGlow.Server.Extensions.IQueryRunner>(), s.GetRequiredService<HostConnector>(),
+    s.GetRequiredService<HostEndpoints>(), s.GetRequiredService<FilesOptions>(),
+    s.GetRequiredService<ILoggerFactory>().CreateLogger("GreenGlow.Server.Extensions")));
 builder.Services.AddSingleton<BrandSetup>();
 builder.Services.AddSingleton<ConnectionLogger>();
 builder.Services.AddSingleton<TargetCatalog>();
@@ -357,6 +364,7 @@ app.MapSessionEndpoints(api);
 app.Map("/ws/user", UserFeed.AttachAsync).RequireAuthorization();
 api.MapMacroEndpoints(sharing: !demo.Enabled);
 api.MapThemeEndpoints();
+GreenGlow.Server.Extensions.Documents.MapDocumentEndpoints(api);
 // Saved logins aren't offered in demo mode, so a saved session there never has one.
 api.MapSavedSessionEndpoints(logins: !demo.Enabled);
 api.MapPrinterEndpoints();

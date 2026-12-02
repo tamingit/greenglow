@@ -63,6 +63,7 @@ import './sessionoptions.css';
 import { SoftKeyboard } from './softkeys.ts';
 import { openPage, runsBrowser, showPcCommand, webAddress } from './pccommand.ts';
 import { askSignOn, listLogins } from './signon.ts';
+import { openDocuments } from './documents.ts';
 import './style.css';
 import './terminal.css';
 import './classic.css';
@@ -837,6 +838,20 @@ function listener(tab: Tab, label: string, target = label): SessionListener {
         setStatus(`${label}: ${event.result.message}.`, event.result.ok ? 'ok' : 'error', tab);
       if (event.type === 'device-in-use') showInUse(tab, target, label, event.deviceName);
       if (event.type === 'pc-command') pcCommand(tab, label, event.command);
+      if (event.type === 'extension') logLine(`${event.extension}: ${event.message}`, tab);
+      if (event.type === 'documents') {
+        if (event.problem) setStatus(event.problem, 'warn', tab);
+        else openDocuments(event.documents, focusScreen);
+      }
+      if (event.type === 'sign-on-needed')
+        void askSignOn({
+          connection: event.connection,
+          system: labelOf(event.connection),
+          reason: event.reason,
+          user: event.user,
+          locked: event.locked,
+          makeDefault: !event.locked,
+        }).then(focusScreen);
       const text = describe(event);
       if (text) logLine(text, tab);
     },

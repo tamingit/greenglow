@@ -36,11 +36,19 @@ ENTRYPOINT ["dotnet", "GreenGlow.FakeHost.dll", "--bind", "0.0.0.0", "--port", "
 
 # 3. Runtime (the default target: the server image).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# IBM i Access ODBC, for extensions' read-only queries as the user (Extensions/Queries.cs).
+ADD https://public.dhe.ibm.com/software/ibmi/products/odbc/debs/dists/1.1.0/ibmi-acs-1.1.0.list /etc/apt/sources.list.d/ibmi-acs.list
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends unixodbc ibm-iaccess \
+ && rm -rf /var/lib/apt/lists/*
+# Extensions: a company image copies its own into /app/extensions (FROM this image).
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
     Server__StaticDir=/app/wwwroot \
     Relay__CaFile=/app/certs/ibmi-ca.pem \
-    Data__DbPath=/app/data/greenglow.db
+    Data__DbPath=/app/data/greenglow.db \
+    Extensions__Directory=/app/extensions \
+    HOME=/tmp
 WORKDIR /app
 COPY --from=server /app ./
 COPY --from=web /src/packages/web/dist ./wwwroot

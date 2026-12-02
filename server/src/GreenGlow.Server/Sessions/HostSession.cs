@@ -169,6 +169,54 @@ public sealed class HostSession : IAsyncDisposable
     /// <summary>Raised when the screen's title changes, for the session list.</summary>
     public event Action<HostSession>? TitleChanged;
 
+    /// <summary>
+    /// A screen came, unredacted, on the session's loop, and whether the owner holds the keyboard:
+    /// for its extensions (Extensions/Runtime.cs), which do their work elsewhere.
+    /// </summary>
+    public event Action<HostSession, ScreenSnapshot, bool>? ScreenShown;
+
+    /// <summary>The screen showing now, unredacted: for the server only, never sent as it is.</summary>
+    public ScreenSnapshot? Latest => Volatile.Read(ref _screen);
+
+    /// <summary>The owner holds the keyboard (read on the session's loop).</summary>
+    private bool OwnerAtKeyboard => _controller is { Role: FrontendRole.Owner };
+
+    /// <summary>
+    /// Keys an extension sends for the owner, as the owner would type them: only while the owner
+    /// holds the keyboard, its keyboard is free and `stillShowing` holds for the screen. False when
+    /// they weren't sent.
+    /// </summary>
+    public Task<bool> ExtensionKeysAsync(IReadOnlyList<Key> keys, Func<ScreenSnapshot, bool> stillShowing)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_inbox.Writer.TryWrite(async () =>
+            {
+                if (Ended || !OwnerAtKeyboard || _engine.Screen.Keyboard != KeyboardState.Unlocked || !stillShowing(_engine.Screen))
+                {
+                    done.TrySetResult(false);
+                    return;
+                }
+                foreach (var key in keys)
+                {
+                    if (key is FunctionKey { Name: var name } && Keyboard.AidKeyNames.Contains(name)) _signOn.BeforeAid(_engine.Screen);
+                    _lastActivity = DateTimeOffset.UtcNow;
+                    await ApplyAsync(_engine.Key(key));
+                    if (Ended) break;
+                }
+                done.TrySetResult(true);
+            }))
+            done.TrySetResult(false);
+        return done.Task;
+    }
+
+    /// <summary>Sends a message to the owner's own browsers, from any thread.</summary>
+    public void NotifyOwner(string message) =>
+        _inbox.Writer.TryWrite(() =>
+        {
+            foreach (var frontend in _frontends.Where(f => f.Role == FrontendRole.Owner)) frontend.Outbox.Post(message);
+            return Task.CompletedTask;
+        });
+
     /// <summary>Connects to the IBM i and starts reading. Faults end the session.</summary>
     public void Start() => _loop = Task.Run(RunAsync);
 
@@ -318,8 +366,9 @@ public sealed class HostSession : IAsyncDisposable
     private void Show(ScreenSnapshot snapshot)
     {
         var before = (_signOn.IbmUser, _signOn.SignedOn);
-        _screen = snapshot;
+        Volatile.Write(ref _screen, snapshot);
         _signOn.See(snapshot);
+        ScreenShown?.Invoke(this, snapshot, OwnerAtKeyboard);
         var title = ScreenFacts.Title(snapshot);
         var retitled = title != Title;
         Title = title;

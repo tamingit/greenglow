@@ -31,7 +31,9 @@ public sealed class SessionManager(
     ClusterNode node,
     TimeProvider clock,
     ILoggerFactory loggers,
-    ConnectionDebug? debug = null) : IAsyncDisposable
+    ConnectionDebug? debug = null,
+    Extensions.ExtensionAccess? extensions = null,
+    Extensions.SessionExtensions.Services? extensionServices = null) : IAsyncDisposable
 {
     /// <summary>The refusal code of a draining node.</summary>
     public const string Draining = "draining";
@@ -120,6 +122,9 @@ public sealed class SessionManager(
         session.FrontendsChanged += OnFrontendsChanged;
         session.FactsChanged += OnFactsChanged;
         session.TitleChanged += s => Changed?.Invoke(s);
+        // The extensions enabled for its owner on this system act in it, before its first screen.
+        if (extensions is not null && extensionServices is not null && await extensions.ActiveAsync(owner, target.Name) is { Count: > 0 } active)
+            _ = new Extensions.SessionExtensions(session, active, extensionServices);
         session.Start();
         // A browser normally attaches at once; one that never does is treated as having left,
         // with at least AttachGrace to get there.

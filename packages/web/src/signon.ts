@@ -43,9 +43,7 @@ export function askSignOn(options: {
 }
 
 async function open(o: Parameters<typeof askSignOn>[0]): Promise<SignOnLogin | undefined> {
-  const list = await listLogins(o.connection).catch(
-    () => ({ canRemember: false, logins: [] }) as LoginList,
-  );
+  const list = await listLogins(o.connection).catch(() => ({ canRemember: false, logins: [] }));
   const suggested = o.user ?? list.logins.find((l) => l.default)?.ibmUser ?? '';
   return new Promise((resolve) => {
     let result: SignOnLogin | undefined;

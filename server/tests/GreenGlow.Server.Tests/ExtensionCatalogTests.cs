@@ -44,7 +44,7 @@ public sealed class ExtensionCatalogTests
         var root = SampleFolder(m => m.Replace("\"keys\": [\"Enter\"]", "\"keys\": [\"Attention\"]"));
         var sample = Assert.Single(Catalog(root).All);
         Assert.False(sample.Loaded);
-        Assert.Contains("changes.pc-program: Attention isn't a key that may be declared", sample.Problems);
+        Assert.Contains("changes.main-menu: Attention isn't a key that may be declared", sample.Problems);
         Assert.Null(Catalog(root).Find("sample"));
     }
 

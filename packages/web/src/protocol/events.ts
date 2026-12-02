@@ -34,6 +34,22 @@ export type ConnectionEvent =
   | { type: 'protocol-error'; message: string }
   /** DEBUG_CONNECTION: what the engine skipped, with the host's bytes (the owner's browsers only). */
   | { type: 'debug'; message: string }
+  /** An extension's line for the owner's session log (never business data). */
+  | { type: 'extension'; extension: string; message: string }
+  /** Documents an extension gave the owner: a PDF to show, or a file to download. */
+  | {
+      type: 'documents';
+      documents: { id: string; name: string; show: boolean }[];
+      problem: string | null;
+    }
+  /** An extension needs the IBM i: the owner is asked to sign on (signon.ts). */
+  | {
+      type: 'sign-on-needed';
+      connection: string;
+      user: string | null;
+      locked: boolean;
+      reason: string;
+    }
   | { type: 'alarm' }
   /**
    * A program asked the display to run a PC command (STRPCCMD). Only the browser at the

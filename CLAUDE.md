@@ -94,6 +94,12 @@ Screens change all the time, and test libraries differ from production, so only 
 
 The server's own SQLite database holds who may connect where, never anything about a screen, so it isn't screen metadata.
 
+**Extensions** are the optional add-ons this allows: built into a company's own image, off until an administrator enables one for a connection and its people, after reviewing what its manifest declares. They may read the IBM i's database (read-only declared queries) and IFS as the user. The core never depends on one, and works fully without them. Extensions are trusted, reviewed code; the server's checks keep them to what was declared, not out of the process.
+
+- **SDK** (`server/src/GreenGlow.Extensions`): the manifest (screens matched from the stream, triggers, keys and fields it changes and why, IFS read and write folders, named SELECT queries and their tables), `ManifestCheck`, and the interfaces: `IExtension.OnTriggerAsync(ITrigger)`, with the screen (hidden text outside input fields only), declared keys and fields, `Ifs`, `Database`, `GiveAsync` and `Log`.
+- **Server** (`Extensions/`): `ExtensionCatalog` (loading, fingerprints), `ExtensionEndpoints` and `ExtensionAccess` (enabling per connection, for users and groups, for the build reviewed), `Runtime.cs` (triggers when a screen appears, owner only; every call checked), `Documents` ("give this to the user": `/api/documents/{id}`, opened by `documents.ts`), `Queries.cs` (IBM i Access ODBC, read-only connection, bound parameters).
+- **IBM i credentials** (`Logins/IbmCredentials.cs`): the session's own saved login, else the user's default for the system. When one isn't to hand the owner gets the sign-on popup (`signon.ts`), which also changes an expired password; where an enabled extension needs the IBM i, the page asks before the session and signs it on with that login (Telnet auto sign-on). Passwords are kept in the server's memory, and in its database only when the user ticks remember; never in the browser.
+
 ## Architecture
 
 ```
@@ -321,7 +327,7 @@ Recordings and test screens:
 ## Rules
 
 - **Presentation only.** The client sends exactly the keys and field data the user entered. Never send keys silently on the user's behalf.
-  - The only automatic sends are ones the user explicitly asked for, such as paging a subfile for Copy entire table, or the macro a user saved a session to play after sign-on.
+  - The only automatic sends are ones the user explicitly asked for, such as paging a subfile for Copy entire table, or the macro a user saved a session to play after sign-on; and the keys and fields an enabled extension declares for a screen, which an administrator reviewed and enabled for the connection and its people (`Extensions/`). Each is sent only while its screen shows and the owner holds the keyboard, never into a hidden field, and is written to the owner's session log.
   - Protocol replies that carry no user input are automatic, as on a real terminal:
     - Telnet negotiation;
     - TIMING-MARK;
