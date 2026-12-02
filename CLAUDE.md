@@ -104,6 +104,7 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
 - **Engine** (`server/src/GreenGlow.Engine`, C#): Telnet negotiation, 5250 data stream parsing, EBCDIC (CCSID 37), the screen model, the keyboard model, read replies, saved screens, recording and the scrub check.
   - `Connection` ties them together: host bytes and keys in, sends and events out.
   - It is a pure state machine with no I/O. Snapshots and events serialize with the names the page expects.
+  - Its 5250 QUERY reply (`Query.cs`) names the display as ACS does (3179-002, code level 3.2.0, keyboard IDs 01 01), because some host programs skip a display they don't recognise (a document-imaging viewer's checks do). Its capability bits stay its own: never declare the enhanced interface (windows, selection fields, mouse) or keys it doesn't have until the engine handles them.
 - **Server** (`server/src/GreenGlow.Server`, C#, .NET 10): holds sessions and serves the built web app, `/healthz` and the API.
   - `Sessions/`:
     - `HostSession` runs the engine on its own loop, one message at a time, and talks to the host.

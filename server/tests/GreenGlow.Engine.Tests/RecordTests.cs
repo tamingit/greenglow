@@ -108,7 +108,19 @@ public class RecordTests
         Assert.False(Query.IsQuery(FromHex("0440")));
     }
 
-    [Fact(DisplayName = "5250 QUERY: replies as a 27 x 132 colour 3477-FC with no enhanced features")]
+    [Fact(DisplayName = "5250 QUERY: names the display as ACS does, keeping its own capabilities")]
+    public void IdentifiesAsAcsDoes()
+    {
+        // ACS's reply on a real IBM i (control unit to keyboard), and ours: the same up to the
+        // serial number, which ACS sets and we leave zero, then our own input-field count and
+        // capabilities (no enhanced interface, which ACS declares).
+        var acs = FromHex("00 00 88 00 44 d9 70 80 06 00 03 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 f3 f1 f7 f9 f0 f0 f2 01 01 00");
+        var data = DataOf(Records.Parse(Unframe(Query.EncodeQueryReply(Query.Terminals["IBM-3477-FC"])))).Data;
+        Assert.Equal(acs, data[..acs.Length]);
+        Assert.Equal(FromHex("0000 0000 0100"), data[acs.Length..(acs.Length + 6)]);
+    }
+
+    [Fact(DisplayName = "5250 QUERY: replies for 27 x 132 colour with no enhanced features")]
     public void RepliesAsA3477()
     {
         var record = DataOf(Records.Parse(Unframe(Query.EncodeQueryReply(Query.Terminals["IBM-3477-FC"]))));
@@ -117,9 +129,9 @@ public class RecordTests
         Assert.Equal(3 + 0x44, data.Length);
         // Cursor 0,0, AID X'88', structured field X'0044' D9 70 80.
         Assert.Equal(new byte[] { 0x00, 0x00, 0x88, 0x00, 0x44, 0xd9, 0x70, 0x80 }, data[..8]);
-        // Display station 3477, model "FC ".
+        // Display station 3179, model 002, as ACS names itself.
         Assert.Equal(0x01, data[29]);
-        Assert.Equal("3477FC ", Ebcdic.Decode(data.AsSpan(30, 7)));
+        Assert.Equal("3179002", Ebcdic.Decode(data.AsSpan(30, 7)));
         // Device capabilities: byte 1 has 27 x 132, 24 x 80 and colour; byte 4 (enhanced) is off.
         var capabilities = data[49..];
         Assert.Equal(22, capabilities.Length);

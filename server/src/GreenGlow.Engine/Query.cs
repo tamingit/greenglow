@@ -1,5 +1,6 @@
 // The 5250 QUERY command and its reply (IBM 5494 Functions Reference SC30-3533-04,
-// section 15.27, tables 15-46 to 15-48). The IBM i sends a QUERY before the first
+// section 15.27, tables 15-46 to 15-48; the same fields and bits are described for the
+// QsnQry5250 API: https://www.ibm.com/docs/en/i/7.4.0?topic=q-query-5250-qsnqry5250). The IBM i sends a QUERY before the first
 // screen and waits for the reply, which describes the display's capabilities.
 
 namespace GreenGlow.Engine;
@@ -26,7 +27,10 @@ public static class Query
 
     public static readonly IReadOnlyDictionary<string, TerminalModel> Terminals = new Dictionary<string, TerminalModel>
     {
-        ["IBM-3477-FC"] = new("IBM-3477-FC", "3477", "FC", 27, 132, Wide: true, Colour: true),
+        // Negotiated as IBM-3477-FC (27 x 132), but the QUERY reply names a 3179-002, as ACS's
+        // does: some host programs (an image viewer's checks) skip a display they don't
+        // recognise. The capability bits still say 27 x 132.
+        ["IBM-3477-FC"] = new("IBM-3477-FC", "3179", "2", 27, 132, Wide: true, Colour: true),
         ["IBM-3179-2"] = new("IBM-3179-2", "3179", "2", 24, 80, Wide: false, Colour: true),
     };
 
@@ -48,27 +52,29 @@ public static class Query
         // Device capabilities (table 15-48, 22 bytes). Bits are numbered from the left.
         var capabilities = new byte[22];
         // Byte 0: READ MDT ALTERNATE (bit 2), Move Cursor / Transparent Data orders (bit 6),
-        // READ MODIFIED IMMEDIATE ALTERNATE (bit 7). No Row 1/Column 1 support.
+        // READ MODIFIED IMMEDIATE ALTERNATE (bit 7). No Row 1/Column 1 support, and no PA1, PA2
+        // or PA3 keys (bits 3 and 4), which ACS declares.
         capabilities[0] = 0x20 | 0x02 | 0x01;
         // Byte 1: 27 x 132 (bit 2), 24 x 80 (bit 3, always set), colour (bits 6-7 = 01).
         capabilities[1] = (byte)((terminal.Wide ? 0x20 : 0) | 0x10 | (terminal.Colour ? 0x01 : 0));
         // Bytes 2-21 stay zero: no extended attributes, graphics, GUI (enhanced) constructs,
-        // image/fax or grid lines. Declare enhanced support only once the client handles it.
+        // image/fax or grid lines. Declare enhanced support only once the client handles it:
+        // ACS declares it, and the IBM i then sends it windows the engine can't draw.
 
         List<byte> field =
         [
             // Structured field header: total length X'0044', class, type, fixed flag X'80'.
             0x00, 0x44, Class5250, TypeQuery, 0x80,
-            // Workstation control unit: X'0600', another 5250 emulator (as tn5250 and tn5250j
-            // send; the 5494 manual lists only its own X'0043'). Code level 1.1.0.
-            0x06, 0x00, 0x01, 0x01, 0x00,
+            // Workstation control unit: X'0600', another 5250 emulator (as tn5250, tn5250j and
+            // ACS send; the 5494 manual lists only its own X'0043'). Code level 3.2.0, as ACS's.
+            0x06, 0x00, 0x03, 0x02, 0x00,
             .. new byte[16],
             // Workstation type: display station.
             0x01,
             .. Ebcdic.Encode(terminal.MachineType.PadLeft(4, '0')),
             .. Ebcdic.Encode(model),
-            // Keyboard ID (standard 5250 keyboard), extended keyboard ID, reserved.
-            0x02, 0x00, 0x00,
+            // Keyboard ID, extended keyboard ID and reserved, as ACS sends them.
+            0x01, 0x01, 0x00,
             // Serial number: none.
             0x00, 0x00, 0x00, 0x00,
             // Maximum input fields: 256.
