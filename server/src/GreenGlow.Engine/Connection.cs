@@ -25,6 +25,12 @@ public sealed record ConnectionConfig
     /// was typed into nondisplay fields.
     /// </summary>
     public bool Debug { get; init; }
+
+    /// <summary>
+    /// Declare the enhanced user interface in the QUERY reply, so the IBM i sends windows,
+    /// selection fields and scroll bars as such (Enhanced.cs) rather than drawing them itself.
+    /// </summary>
+    public bool Enhanced { get; init; }
 }
 
 /// <param name="Now">The clock, in milliseconds.</param>
@@ -255,9 +261,11 @@ public sealed class Connection
         _recording = config.Recording is { } options ? new SessionRecording(new Recorder(options.Now)) : null;
         _blank = config.Recording?.Blank ?? Blank.None;
         _debug = config.Debug;
+        _enhanced = config.Enhanced;
     }
 
     private readonly bool _debug;
+    private readonly bool _enhanced;
 
     /// <summary>The hidden text last reported (DEBUG_CONNECTION), to report it only when it changes.</summary>
     private string? _hiddenReported;
@@ -465,7 +473,7 @@ public sealed class Connection
         switch (request)
         {
             case HostRequest.Query:
-                Send(result, OutboundKind.QueryReply, Engine.Query.EncodeQueryReply(Terminal));
+                Send(result, OutboundKind.QueryReply, Engine.Query.EncodeQueryReply(Terminal, _enhanced));
                 result.Events.Add(new ConnectionEvent.QueryAnswered());
                 return;
             case HostRequest.CancelInvite:

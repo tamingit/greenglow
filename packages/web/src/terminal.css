@@ -62,9 +62,29 @@
 
 .terminal .grid {
   position: relative;
+  /* Layers under the text (window tints, a look's boxes) stay above the screen's background. */
+  isolation: isolate;
   margin: 0 auto;
   width: calc(var(--cell-width, 8px) * var(--columns, 80));
   height: calc(var(--row-height) * var(--lines, 24));
+}
+
+/* Windows, in a look that doesn't draw them as cards: a background a little off the
+   screen's (--term-window), from border to border, under the text. */
+.terminal .window-tints {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.terminal .window-tint {
+  position: absolute;
+  left: calc((var(--c) - 1) * var(--cell-width));
+  top: calc((var(--r) - 1) * var(--row-height));
+  width: calc(var(--w) * var(--cell-width));
+  height: calc(var(--h) * var(--row-height));
+  background: var(--term-window);
 }
 
 .terminal .row {

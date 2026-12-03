@@ -250,19 +250,19 @@ export function contrast(a: string, b: string): number {
 /** The look's own colours a theme leaves as they are (greenglow.css, night-shift.css, terminal.css). */
 const FIXED: Readonly<Record<Appearance, Readonly<Record<string, string>>>> = {
   light: {
-    '--term-red': '#a8231b',
-    '--term-turquoise': '#0f636b',
-    '--term-yellow': '#765600',
-    '--term-pink': '#8d2a73',
-    '--term-blue': '#285683',
+    '--term-red': '#b80c08',
+    '--term-turquoise': '#03656e',
+    '--term-yellow': '#815103',
+    '--term-pink': '#aa0a89',
+    '--term-blue': '#035da2',
     '--term-rule-line': '#ff3b3b',
   },
   dark: {
-    '--term-red': '#ff8c82',
-    '--term-turquoise': '#6fd5d5',
-    '--term-yellow': '#f0c969',
-    '--term-pink': '#e79bda',
-    '--term-blue': '#8fb9ff',
+    '--term-red': '#ff4040',
+    '--term-turquoise': '#00ffff',
+    '--term-yellow': '#ffff00',
+    '--term-pink': '#ff00ff',
+    '--term-blue': '#7890f0',
     '--term-rule-line': '#ff3b3b',
   },
 };

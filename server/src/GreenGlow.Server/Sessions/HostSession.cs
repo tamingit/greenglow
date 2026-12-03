@@ -111,6 +111,7 @@ public sealed class HostSession : IAsyncDisposable
             DeviceName = deviceName,
             SignOn = signOn,
             Debug = debug,
+            Enhanced = target.Enhanced,
         });
     }
 

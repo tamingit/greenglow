@@ -11,13 +11,14 @@ GreenGlow Connect ("GreenGlow" for short) is a browser TN5250 client for IBM i. 
   - negotiates TN5250E;
   - builds the screen model;
   - runs the keyboard model (field format word rules, type-ahead) and the read replies;
-  - handles Write Error Code, Roll, Save/Restore Screen, Read Screen and Read Immediate.
+  - handles Write Error Code, Roll, Save/Restore Screen, Read Screen and Read Immediate;
+  - presents the enhanced interface (`Enhanced.cs`), when a connection turns it on: windows, selection fields and scroll bars drawn with characters as a 5494 draws them for a display without GUI-like characters, and the FCWs for continued entry fields, cursor progression and highlighted fields.
 
   It answers a host record it can't process with a negative response, as a 5494 does.
 - **Passwords.** On the server, characters typed into nondisplay fields are replaced with a placeholder in every snapshot, so no browser ever gets a password. Recordings made with `npm run capture` blank nondisplay input.
 - **Sign-in.** Users sign in with Entra ID (an OIDC cookie). On the admin page (`admin.html`), administrators manage:
   - administrators;
-  - connections, who may use each one, and the theme a new session on it starts in;
+  - connections, who may use each one, the theme a new session on it starts in, and whether its sessions use the enhanced interface;
   - themes (see below);
   - extensions (Extensions tab): upload or remove a package (`.ggx`), what each declares, read-only, and which connections and people it is enabled for;
   - the connection log;
@@ -111,7 +112,12 @@ browser (web) ⇄ HTTPS + WebSocket /ws/session/<id> (JSON) ⇄ server (engine, 
 - **Engine** (`server/src/GreenGlow.Engine`, C#): Telnet negotiation, 5250 data stream parsing, EBCDIC (CCSID 37), the screen model, the keyboard model, read replies, saved screens, recording and the scrub check.
   - `Connection` ties them together: host bytes and keys in, sends and events out.
   - It is a pure state machine with no I/O. Snapshots and events serialize with the names the page expects.
-  - Its 5250 QUERY reply (`Query.cs`) names the display as ACS does (3179-002, code level 3.2.0, keyboard IDs 01 01), because some host programs skip a display they don't recognise (a document-imaging viewer's checks do). Its capability bits stay its own: never declare the enhanced interface (windows, selection fields, mouse) or keys it doesn't have until the engine handles them.
+  - Its 5250 QUERY reply (`Query.cs`) names the display as ACS does (3179-002, code level 3.2.0, keyboard IDs 01 01), because some host programs skip a display they don't recognise (a document-imaging viewer's checks do). Its capability bits stay its own: never declare keys or features the engine doesn't handle.
+  - **Enhanced interface** (`Enhanced.cs`, `Keyboard.Selection.cs`). With the connection's Enhanced setting (`HostConnection.Enhanced`, off by default; `ConnectionConfig.Enhanced`), the QUERY reply declares the enhanced user interface commands and FCWs and WRITE ERROR CODE TO WINDOW (byte 4, bits 6 and 7). It never declares a pointer device, GUI-like characters or byte 5 (WRITE DATA, programmable mouse buttons, word wrap).
+    - CREATE WINDOW draws the border into the buffer (attribute, border character, normal attribute on each side), and the snapshot lists the windows (`windows`, the border's cells) so the page can show them. REMOVE GUI WINDOW and REMOVE ALL GUI CONSTRUCTS forget them; a restricted window keeps the cursor keys inside it.
+    - DEFINE SELECTION FIELD is drawn and handled as for a display that can't underscore (major structure byte 11, minor structures with flag bit 2): indicators, numeric selection, push buttons, menu bars, mnemonics, auto-enter and auto-select, cursor-sensitive scrolling. Its inbound data is X'1F' plus the choice's number, or a byte per choice. Scroll bar fields send 4 zero bytes.
+    - Saved screens with windows or selection fields use version 2 of the saved layout (`Saved.cs`); version 1 is still written otherwise and still read.
+    - Byte layouts are from the 5494 manual (SC30-3533-04, pages 15-24 to 15-95), checked against tn5250j's notes of two IBM i captures. Wireshark's dissector numbers the selection field flag bits from the wrong end.
 - **Server** (`server/src/GreenGlow.Server`, C#, .NET 10): holds sessions and serves the built web app, `/healthz` and the API.
   - `Sessions/`:
     - `HostSession` runs the engine on its own loop, one message at a time, and talks to the host.
@@ -170,7 +176,8 @@ Layout:
 
 ```
 server/src/GreenGlow.Engine/    C# engine: Telnet.cs, Negotiation.cs, Record.cs, DataStream.cs, Screen.cs, Keyboard.cs,
-                                Reply.cs, Saved.cs, Negative.cs, Query.cs, PcCommand.cs, Recording.cs, Scrub.cs, Connection.cs
+                                Keyboard.Selection.cs, Enhanced.cs, Reply.cs, Saved.cs, Negative.cs, Query.cs, PcCommand.cs,
+                                Recording.cs, Scrub.cs, Connection.cs
 server/src/GreenGlow.Server/    the server (folders above); appsettings.json, Properties/launchSettings.json (dev profile)
 server/src/GreenGlow.Extensions/ the extension SDK: the manifest, its checks, and the interfaces an extension implements and is given
 server/tests/                   GreenGlow.Engine.Tests, GreenGlow.Server.Tests, GreenGlow.FakeHost (scripted fake IBM i), GreenGlow.SampleExtension,
@@ -338,7 +345,7 @@ Recordings and test screens:
   - Host requests that return screen or field contents without an AID key (READ IMMEDIATE, READ SCREEN, SAVE SCREEN) are answered the way ACS answers them.
   - The engine's `Connection` tags every send as `negotiation`, `query-reply`, `protocol`, `host-read` or `input`. Tools that must not send user data refuse `input` and `host-read`.
 - **Keyboard first, never slower than ACS.** Every mouse action has a key, no key changes meaning, and type-ahead works while input is inhibited.
-- **Classic stays faithful** to what ACS shows. It is the fallback users trust.
+- **Classic stays faithful** to what ACS shows. It is the fallback users trust. The one addition is a background a little off the screen's under each window (`--term-window`), asked for so windows stand out (2 December 2026).
 - **Sign-in.**
   - Users sign in with Entra ID (OpenID Connect) into an HttpOnly cookie.
   - `/api` and `/ws` answer 401 without the cookie, and requests that change data must carry an allowed `Origin`.

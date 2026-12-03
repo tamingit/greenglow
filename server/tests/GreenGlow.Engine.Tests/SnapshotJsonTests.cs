@@ -21,6 +21,7 @@ public class SnapshotJsonTests
             [
                 "rows", "columns", "buffer", "attributes", "fields", "cursor", "keyboard", "keyboardLocked", "error",
                 "insertMode", "fieldExitRequired", "typeAhead", "messageWaiting", "errorRow", "messageLine", "pendingRead",
+                "windows",
             ],
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal("error", json.GetProperty("keyboard").GetString());

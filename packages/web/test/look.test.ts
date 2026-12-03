@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LOOKS, lookById } from '../src/looks/look.ts';
 import { storedChoice } from '../src/appearance.ts';
-import { BUILT_IN, contrast, paletteOf, toOklch, type ThemeDef } from '../src/palettes.ts';
+import {
+  BUILT_IN,
+  contrast,
+  paletteOf,
+  toOklch,
+  tokenColors,
+  type ThemeDef,
+} from '../src/palettes.ts';
 import { keepView, keptView, startingView } from '../src/view.ts';
 import { ownColorsKey } from '../src/themes.ts';
 
@@ -73,6 +80,26 @@ describe('themes', () => {
           contrast(screen['--gh-field-ink'], screen['--gh-field']),
           `${t.id} ${mode} field`,
         ).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
+  it('keeps the 5250 colours readable on the screen and a window’s card: 5:1 in light, 4.5:1 in dark (Classic’s)', () => {
+    for (const t of BUILT_IN.filter((b) => b.color))
+      for (const mode of ['light', 'dark'] as const) {
+        const colors = tokenColors(t, mode);
+        const { screen } = paletteOf(t, mode);
+        for (const ink of [
+          '--term-red',
+          '--term-turquoise',
+          '--term-yellow',
+          '--term-pink',
+          '--term-blue',
+        ] as const)
+          for (const ground of ['--term-bg', '--gh-card'])
+            expect(
+              contrast(colors[ink], screen[ground]),
+              `${t.id} ${mode} ${ink} on ${ground}`,
+            ).toBeGreaterThanOrEqual(mode === 'light' ? 5 : 4.5);
       }
   });
 

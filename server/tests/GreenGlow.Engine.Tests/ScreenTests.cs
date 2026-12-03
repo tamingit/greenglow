@@ -296,7 +296,7 @@ public class ScreenNegativeResponseTests
         { "a record that ends inside a command", P(new[] { ESC, 0x11, 0x00 }), 0x10050121, true },
         { "an unknown command", P(CLEAR, new[] { ESC, 0x99 }), 0x10030101, true },
         { "READ SCREEN WITH EXTENDED ATTRIBUTES", P(CLEAR, new[] { ESC, 0x64 }), 0x10030101, true },
-        { "READ SCREEN TO PRINT", P(CLEAR, new[] { ESC, 0x66 }), 0x10030101, true },
+        { "READ SCREEN TO PRINT WITH GRID LINES", P(CLEAR, new[] { ESC, 0x6a }), 0x10030101, true },
         { "QUERY STATION STATE", P(new[] { ESC, 0xf3, 0x00, 0x06, 0xd9, 0x72, 0x00, 0x00 }), 0x10050111, true },
     };
 
@@ -359,9 +359,10 @@ public class ScreenNegativeResponseTests
     [Fact(DisplayName = "negative responses: skips a WDSF order without a negative response, so the screen still unlocks")]
     public void SkipsAWdsfOrder()
     {
-        var wdsf = B(0x15, 0x00, 0x06, 0xd9, 0x51, 0x00, 0x00);
+        // DRAW/ERASE GRID LINES, which the QUERY reply never declares.
+        var wdsf = B(0x15, 0x00, 0x06, 0xd9, 0x60, 0x00, 0x00);
         var (_, result, snapshot) = ScreenTestData.Apply(P(CLEAR, Wtd(0x00, 0x08, wdsf, Sba(2, 1), Text("Text")), READ_MDT_));
-        Assert.Equal([new ConnectionEvent.Unsupported("WDSF structured field 0xd9 0x51")], result.Events);
+        Assert.Equal([new ConnectionEvent.Unsupported("WDSF structured field 0xd9 0x60")], result.Events);
         Assert.Empty(result.Requests);
         Assert.Equal("Text", ScreenTestData.Row(snapshot, 2)[0..4]);
         Assert.Equal(KeyboardState.Unlocked, snapshot.Keyboard);

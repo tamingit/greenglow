@@ -47,6 +47,9 @@ public sealed class SeedConnection
     /// <summary>Ask the IBM i's port mapper (449) where its host servers listen, instead of IBM's default ports.</summary>
     public bool UsePortMapper { get; set; }
 
+    /// <summary>Sessions declare the enhanced 5250 interface: windows, selection fields and scroll bars.</summary>
+    public bool Enhanced { get; set; }
+
     /// <summary>Ignored: systems had colours before themes colour each session. Accepted so older seeds still start.</summary>
     public string? Color { get; set; }
 
@@ -153,6 +156,7 @@ public static class ConnectionSeed
                 IsDemo = seed.IsDemo,
                 Enabled = seed.Enabled,
                 UsePortMapper = seed.UsePortMapper,
+                Enhanced = seed.Enhanced,
             };
             foreach (var access in seed.Access)
             {
@@ -266,7 +270,8 @@ public static class ConnectionSeed
             var moved = connection.Host != wanted.Host || connection.Port != wanted.Port || connection.Secure != wanted.Secure;
             var changed = moved || connection.Label != wanted.Label || connection.MaxSessionsPerUser != wanted.MaxSessionsPerUser
                           || connection.IsTest != wanted.IsTest || !connection.IsDemo || connection.Enabled != wanted.Enabled
-                          || connection.SortOrder != order || connection.Grants.Count > 0;
+                          || connection.SortOrder != order || connection.Grants.Count > 0
+                          || connection.Enhanced != wanted.Enhanced;
             if (!changed) continue;
             connection.Label = wanted.Label;
             connection.Host = wanted.Host;
@@ -276,6 +281,7 @@ public static class ConnectionSeed
             connection.IsTest = wanted.IsTest;
             connection.IsDemo = true;
             connection.Enabled = wanted.Enabled;
+            connection.Enhanced = wanted.Enhanced;
             connection.SortOrder = order;
             connection.Grants.Clear();
             if (moved) (connection.TrustedCaPem, connection.TrustedName, connection.TrustedBy, connection.TrustedAt) = (null, null, null, null);
