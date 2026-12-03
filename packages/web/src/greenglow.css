@@ -1,6 +1,7 @@
 /* GreenGlow: a light sage look on the same grid. The seven 5250 colours map to a designed
    palette (normal text is a quiet green-grey, high intensity is strong ink), and every
-   colour keeps at least 5:1 contrast on the screen background. Night Shift (night-shift.css)
+   colour keeps at least 5:1 contrast on the screen background (4.5:1 in Night Shift, which
+   uses Classic's colours). Night Shift (night-shift.css)
    reuses these rules with darker tokens. */
 
 .terminal.greenglow {
@@ -9,11 +10,11 @@
   --term-bg: #dde9da;
   --term-green: #3f5447;
   --term-white: #10201a;
-  --term-red: #a8231b;
-  --term-turquoise: #0f636b;
-  --term-yellow: #765600;
-  --term-pink: #8d2a73;
-  --term-blue: #285683;
+  --term-red: #b80c08;
+  --term-turquoise: #03656e;
+  --term-yellow: #815103;
+  --term-pink: #aa0a89;
+  --term-blue: #035da2;
   --term-cursor: #24603f;
   --term-cursor-fill: color-mix(in srgb, var(--term-cursor) 30%, transparent);
   --term-cursor-blend: normal;
@@ -61,11 +62,63 @@
   font-weight: 600;
 }
 
-/* Reverse image becomes a tinted fill in the text's own colour. */
+/* Reverse image is a solid fill in the 5250 colour itself, Classic's (classic.css), in every
+   theme, light or dark, with black text, so bars and highlights the host draws in colour are
+   the colours it drew. White stays the look's bright ink, with the screen's colour on it. */
+.terminal.greenglow .c-green {
+  --fill: #00ff00;
+}
+.terminal.greenglow .c-red {
+  --fill: #ff4040;
+}
+.terminal.greenglow .c-turquoise {
+  --fill: #00ffff;
+}
+.terminal.greenglow .c-yellow {
+  --fill: #ffff00;
+}
+.terminal.greenglow .c-pink {
+  --fill: #ff00ff;
+}
+.terminal.greenglow .c-blue {
+  --fill: #7890f0;
+}
+
 .terminal.greenglow .row span.rev {
-  color: var(--ink);
-  background-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  color: #000000;
+  background-color: var(--fill, var(--ink));
   font-weight: 600;
+}
+
+.terminal.greenglow .row span.rev.c-white {
+  color: var(--term-bg);
+}
+
+/* As in Classic, column separators don't show on a fill. */
+.terminal.greenglow .row span.rev.cs {
+  background-image: none;
+}
+
+/* Text a decoration draws its own box under keeps its colour on that box. */
+.terminal.greenglow
+  .row
+  span.rev:is(
+    .g-input,
+    .g-heading,
+    .g-message,
+    .g-window-title,
+    .g-id,
+    .g-title,
+    .g-keycap,
+    .g-pill,
+    .g-pager
+  ) {
+  color: var(--ink);
+  background-color: transparent;
+}
+
+.terminal.greenglow .row span.rev.g-sep {
+  background-color: transparent;
 }
 
 .terminal.greenglow .cs {
