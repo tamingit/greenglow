@@ -62,6 +62,18 @@
         <td>Automated sign-on tests may run on it. Never tick it for production.</td>
       </tr>
       <tr>
+        <td>Enhanced interface</td>
+        <td>
+          New sessions tell the IBM i they handle the enhanced 5250 interface, as ACS does. The IBM
+          i then sends windows (DDS <code>WINDOW</code>), selection fields (<code>SNGCHCFLD</code>,
+          <code>MLTCHCFLD</code>, push buttons), scroll bars and its field options (the highlighted
+          field the cursor is in, cursor progression, fields that continue on the next line) as
+          such, instead of drawing windows with characters itself. Windows then stand out from the
+          screen behind them. Off by default: try it on a test system first, as it changes what
+          every program's screens send. Sessions already open keep what they started with.
+        </td>
+      </tr>
+      <tr>
         <td>Theme</td>
         <td>
           The theme a new session on it starts in (see <a href="#admin-themes">Themes</a>). Users
@@ -79,7 +91,10 @@
   <ul>
     <li><em>not encrypted</em>: a <code>tcp://</code> address.</li>
     <li><em>certificate not verified</em>: TLS, but no CA is trusted for it (see below).</li>
-    <li><em>test system</em>, <em>disabled</em>, and how many sessions are open now.</li>
+    <li>
+      <em>test system</em>, <em>enhanced interface</em>, <em>disabled</em>, and how many sessions
+      are open now.
+    </li>
   </ul>
 
   <h3 id="admin-access">Who may use it</h3>

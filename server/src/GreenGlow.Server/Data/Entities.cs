@@ -101,6 +101,13 @@ public sealed class HostConnection
     public bool UsePortMapper { get; set; }
 
     /// <summary>
+    /// Sessions declare the enhanced 5250 interface, so the IBM i sends windows, selection
+    /// fields and scroll bars as such rather than drawing them with characters itself. Off:
+    /// the display ACS shows without it.
+    /// </summary>
+    public bool Enhanced { get; set; }
+
+    /// <summary>
     /// The theme a new session on it starts in (a built-in's name such as "green", or a
     /// ColorTheme's ID), or null for the page's default. A user may pick another per session.
     /// </summary>

@@ -24,6 +24,8 @@ interface Connection {
   isTest: boolean;
   enabled: boolean;
   sortOrder: number;
+  /** Sessions declare the enhanced 5250 interface: windows, selection fields, scroll bars. */
+  enhanced: boolean;
   /** The theme a new session starts in, or null for the page's default. */
   theme: string | null;
   /** tls://: whether its certificate is checked, by the server's CA or its own. */
@@ -41,6 +43,7 @@ interface Fields {
   maxSessionsPerUser: number;
   isTest: boolean;
   enabled: boolean;
+  enhanced: boolean;
   /** A theme's ID, or empty for the page's default. */
   theme: string;
 }
@@ -83,6 +86,11 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
     type: 'checkbox',
     id: `${prefix}-enabled`,
     checked: values.enabled ?? true,
+  });
+  const enhanced = h('input', {
+    type: 'checkbox',
+    id: `${prefix}-enhanced`,
+    checked: values.enhanced ?? false,
   });
   const theme = h(
     'select',
@@ -133,6 +141,16 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
       isTest,
       'Test system',
     ),
+    h(
+      'label',
+      {
+        class: 'admin-check',
+        title:
+          'New sessions ask the IBM i for windows, selection fields and scroll bars as such, as ACS does, instead of drawn with characters. Try it on a test system first.',
+      },
+      enhanced,
+      'Enhanced interface',
+    ),
   );
   return {
     row,
@@ -142,6 +160,7 @@ function fields(values: Partial<Connection>, prefix: string, themes: readonly Th
       maxSessionsPerUser: Number(max.value),
       isTest: isTest.checked,
       enabled: enabled.checked,
+      enhanced: enhanced.checked,
       theme: theme.value,
     }),
   };
@@ -221,6 +240,7 @@ export function connectionsPanel(): { element: HTMLElement; load(): Promise<void
           })
         : null,
       connection.isTest ? h('span', { class: 'admin-tag', text: 'test system' }) : null,
+      connection.enhanced ? h('span', { class: 'admin-tag', text: 'enhanced interface' }) : null,
       connection.enabled ? null : h('span', { class: 'admin-tag', text: 'disabled' }),
       connection.liveSessions > 0
         ? h('span', {

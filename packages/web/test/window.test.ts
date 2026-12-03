@@ -54,6 +54,22 @@ const windows = (orders: (number | number[])[], wide = false) =>
   recognizeWindows(screenView(show(orders, { wide }).screen));
 
 describe('windows', () => {
+  it('takes the windows the snapshot lists (CREATE WINDOW), whatever their border is', () => {
+    // A border of blanks with no reverse image shows nothing, so it can't be recognized.
+    const screen = show([bars(5, 10, 33, 9, 0x3a), sba(5, 15), text('Aaaa Bbbb')]).screen;
+    expect(recognizeWindows(screenView(screen))).toEqual([]);
+    const listed = {
+      ...screen,
+      windows: [{ row: 5, column: 10, rows: 5, columns: 24, title: 'Aaaa Bbbb' }],
+    };
+    const [found] = recognizeWindows(screenView(listed));
+    expect(found.border).toEqual({ row: 5, column: 10, rows: 5, columns: 24 });
+    expect(found.content).toEqual({ row: 6, column: 12, rows: 3, columns: 20 });
+    expect(found.title).toEqual({ row: 5, column: 15, length: 9 });
+    expect(found.titleInBorder).toBe(true);
+    expect(decorate(listed).boxes.find((b) => b.kind === 'window')?.rect).toEqual(found.border);
+  });
+
   it('finds a window with its title in the border', () => {
     const [found] = windows([frame(12, 30, 78, 25, 'Aaaa Bbbb Cccc')], true);
     expect(found.border).toEqual({ row: 12, column: 30, rows: 14, columns: 49 });

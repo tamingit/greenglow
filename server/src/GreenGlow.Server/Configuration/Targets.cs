@@ -7,8 +7,9 @@ namespace GreenGlow.Server.Configuration;
 /// <param name="IsTest">A test system, where automated sign-on tests may run.</param>
 /// <param name="UsePortMapper">Ask the IBM i's port mapper (449) where its host servers listen, instead of IBM's default ports.</param>
 /// <param name="Theme">The theme a new session on it starts in, or null for the page's default.</param>
+/// <param name="Enhanced">Sessions declare the enhanced 5250 interface (windows, selection fields, scroll bars).</param>
 public sealed record Target(string Name, string Label, bool Secure, string Host, int Port, int MaxSessionsPerUser = 3, bool IsTest = false,
-    string? TrustedCaPem = null, string? TrustedName = null, bool UsePortMapper = false, string? Theme = null);
+    string? TrustedCaPem = null, string? TrustedName = null, bool UsePortMapper = false, string? Theme = null, bool Enhanced = false);
 
 public sealed class ConfigException(string message) : Exception(message);
 

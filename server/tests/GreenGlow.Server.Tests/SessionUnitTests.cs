@@ -42,7 +42,7 @@ internal sealed class ScreenBuilder
 
     public ScreenSnapshot Build() => new(
         24, Columns, _buffer, Display.AttributesInEffect(_buffer), _fields, new Position(1, 1), Keyboard,
-        Keyboard != KeyboardState.Unlocked, null, false, false, 0, false, 24, null, null);
+        Keyboard != KeyboardState.Unlocked, null, false, false, 0, false, 24, null, null, []);
 }
 
 public sealed class ScreenFactsTests

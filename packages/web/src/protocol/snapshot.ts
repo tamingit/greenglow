@@ -59,6 +59,19 @@ export interface ErrorState {
   help: boolean;
 }
 
+/**
+ * A window the host made with CREATE WINDOW (the enhanced interface): the cells of its
+ * border, from the top border row to the bottom one and from the left border character to
+ * the right one. The engine draws the border into the buffer as the host would have.
+ */
+export interface SnapshotWindow {
+  readonly row: number;
+  readonly column: number;
+  readonly rows: number;
+  readonly columns: number;
+  readonly title: string | null;
+}
+
 export interface ScreenSnapshot {
   readonly rows: number;
   readonly columns: number;
@@ -84,6 +97,8 @@ export interface ScreenSnapshot {
   readonly messageLine: Uint8Array | undefined;
   /** A READ command waiting for the user to press an AID key, if any. */
   readonly pendingRead: number | undefined;
+  /** Windows made with CREATE WINDOW, oldest first. Absent from snapshots that predate them. */
+  readonly windows?: readonly SnapshotWindow[];
 }
 
 /** A snapshot as JSON: byte arrays are base64, and absent values are null. */

@@ -11,6 +11,7 @@
 // not recognized.
 
 import type { Rect, Span } from '../decorations.ts';
+import type { SnapshotWindow } from '../protocol/index.ts';
 import { contains, isReverse, type ScreenView } from './view.ts';
 
 export interface ScreenWindow {
@@ -28,8 +29,14 @@ const TOP = /^(\.{2,})(?:((?:[^.]|\.(?!\.))+?)(\.{2,}))?/;
 /** The fewest cells in a top border. */
 const MIN_WIDTH = 6;
 
-/** Every window drawn with dots and colons or with reverse-image bars, in screen order. */
+/**
+ * Every window on the screen: the ones the host made with CREATE WINDOW (the enhanced
+ * interface), which the snapshot lists, or else every one drawn with dots and colons or with
+ * reverse-image bars, in screen order.
+ */
 export function recognizeWindows(view: ScreenView): ScreenWindow[] {
+  const listed = view.snapshot.windows ?? [];
+  if (listed.length > 0) return listed.map((w) => listedWindow(view, w));
   const windows: ScreenWindow[] = [];
   for (let row = 1; row <= view.rows - 2; row++) {
     for (let left = 2; left <= view.columns; left++) {
@@ -41,6 +48,33 @@ export function recognizeWindows(view: ScreenView): ScreenWindow[] {
     }
   }
   return windows;
+}
+
+/** A window the snapshot lists: its border's cells, with its title found in the top border. */
+function listedWindow(view: ScreenView, window: SnapshotWindow): ScreenWindow {
+  const border = {
+    row: window.row,
+    column: window.column,
+    rows: window.rows,
+    columns: window.columns,
+  };
+  const content = {
+    row: window.row + 1,
+    column: window.column + 2,
+    rows: Math.max(0, window.rows - 2),
+    columns: Math.max(0, window.columns - 4),
+  };
+  const top = view.line(window.row).slice(window.column - 1, window.column - 1 + window.columns);
+  const at = window.title ? top.indexOf(window.title) : -1;
+  if (window.title && at >= 0) {
+    return {
+      border,
+      content,
+      title: { row: window.row, column: window.column + at, length: window.title.length },
+      titleInBorder: true,
+    };
+  }
+  return { border, content, title: centredTitle(view, content), titleInBorder: false };
 }
 
 function dotWindowAt(view: ScreenView, top: number, left: number): ScreenWindow | undefined {

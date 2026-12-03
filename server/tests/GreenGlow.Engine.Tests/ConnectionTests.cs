@@ -251,7 +251,7 @@ public class ConnectionNegativeResponseTests
     public void RejectsAnUnknownCommand()
     {
         var connection = SignOnConnection();
-        var result = connection.Receive(HostRecord(3, B(ESC, 0x66)));
+        var result = connection.Receive(HostRecord(3, B(ESC, 0x6c)));
         Assert.Equal(
             [new Outbound(OutboundKind.Protocol, Records.EncodeClientRecord(0, RecordFlag.Err, [0x10, 0x03, 0x01, 0x01]))],
             result.Send);

@@ -8,6 +8,8 @@ import type { Decorations, Rect, Target } from './decorations.ts';
 import { Layer } from './layers.ts';
 import type { Look } from './looks/look.ts';
 import { operatorErrorText } from './messages.ts';
+import { screenView } from './recognize/view.ts';
+import { recognizeWindows } from './recognize/window.ts';
 import { rowRuns, rowStyles, screenLines } from './text.ts';
 
 /** ACS's rule line: a crosshair through the cursor, or only its row or its column. */
@@ -42,6 +44,9 @@ export class Renderer {
   #copiedTimer: ReturnType<typeof setTimeout> | undefined;
   /** The highlight of the selected rectangle; it exists only while there is one. */
   #selection: HTMLElement | undefined;
+  /** A background under each window, for looks that don't draw windows themselves. */
+  readonly #tints: HTMLElement;
+  #tintKey = '';
 
   /** `stage` is the space the screen may fill; its size comes from the page layout. */
   constructor(root: HTMLElement, stage: HTMLElement, look: Look) {
@@ -54,6 +59,9 @@ export class Renderer {
     this.#status = element('div', 'status');
     // The rule line through the cursor, as ACS draws it when asked (setRuleLine).
     this.#grid.append(element('div', 'rule-row'), element('div', 'rule-column'), this.#cursor);
+    this.#tints = element('div', 'window-tints');
+    this.#tints.setAttribute('aria-hidden', 'true');
+    this.#grid.prepend(this.#tints);
     root.replaceChildren(this.#grid, this.#status);
     this.#syncLayers();
     new ResizeObserver(() => this.#fit()).observe(stage);
@@ -154,6 +162,7 @@ export class Renderer {
     this.#targets = this.#decorations?.targets ?? this.#look.hotspots?.(snapshot) ?? [];
     this.#renderRows(snapshot, this.#decorations);
     this.#underlay?.paint(this.#decorations?.boxes ?? []);
+    this.#paintTints(snapshot);
     const { cursor } = snapshot;
     this.#grid.style.setProperty('--cursor-row', String(cursor.row - 1));
     this.#grid.style.setProperty('--cursor-column', String(cursor.column - 1));
@@ -164,7 +173,31 @@ export class Renderer {
     this.#renderStatus(snapshot, this.#decorations?.fieldInfo);
   }
 
-  /** Only a look that decorates has layers; Classic's DOM stays as it always was. */
+  /**
+   * Under each window, a background a little off the screen's own, so the window stands out
+   * from the screen behind it: windows the host made with CREATE WINDOW, else ones it drew
+   * with dots and colons. A look that decorates draws windows as cards instead.
+   */
+  #paintTints(snapshot: ScreenSnapshot): void {
+    const rects = this.#look.decorate
+      ? []
+      : recognizeWindows(screenView(snapshot)).map((w) => w.border);
+    const key = rects.map((r) => `${r.row},${r.column},${r.rows},${r.columns}`).join(';');
+    if (key === this.#tintKey) return;
+    this.#tintKey = key;
+    this.#tints.replaceChildren(
+      ...rects.map((rect) => {
+        const tint = element('div', 'window-tint');
+        tint.style.setProperty('--r', String(rect.row));
+        tint.style.setProperty('--c', String(rect.column));
+        tint.style.setProperty('--w', String(rect.columns));
+        tint.style.setProperty('--h', String(rect.rows));
+        return tint;
+      }),
+    );
+  }
+
+  /** Only a look that decorates has layers; Classic adds nothing but the window tints. */
   #syncLayers(): void {
     if (this.#look.decorate && !this.#underlay) {
       this.#underlay = new Layer(this.#grid, 'underlay');

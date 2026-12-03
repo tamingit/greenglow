@@ -13,6 +13,9 @@
       "maxSessionsPerUser": 3,
       // Automated sign-on tests may run here. Never true for production.
       "isTest": true,
+      // Sessions declare the enhanced 5250 interface (windows, selection fields, scroll bars),
+      // as ACS does. Off by default; try it on a test system first.
+      "enhanced": true,
       // Entra ID groups and people allowed to use it. None: administrators only. A group by its
       // exact display name, a person by UPN: they are looked up in Entra ID when the connection
       // is first added. If two groups share a name, give that one's object ID as "id" instead.

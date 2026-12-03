@@ -16,5 +16,8 @@
   --term-rule: #2a2a2a;
   --term-message-rule: #1f2a1f;
   --term-focus: #3b82f6;
+  /* Under a window: the background turned a little towards the blue of a window's border,
+     so it follows a user's own colours, light or dark. */
+  --term-window: color-mix(in srgb, var(--term-blue) 14%, var(--term-bg));
   --line-height: 1.3;
 }

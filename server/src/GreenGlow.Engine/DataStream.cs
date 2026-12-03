@@ -15,6 +15,7 @@ public static class Command
     public const int ReadMdtFields = 0x52;
     public const int ReadMdtAlternate = 0x82;
     public const int ReadScreen = 0x62;
+    public const int ReadScreenToPrint = 0x66;
     public const int ReadImmediate = 0x72;
     public const int ReadImmediateAlternate = 0x83;
     public const int SaveScreen = 0x02;
@@ -158,6 +159,8 @@ public static class DataStream
             result.Events.Add(new ScreenEvent.DataStreamError(error.Message));
             result.Requests.Add(new HostRequest.NegativeResponse(error.Code));
         }
+        // The selection cursor follows the cursor the record left (15-84).
+        if (result.Changed) Enhanced.Refresh(screen);
         return result;
     }
 
@@ -231,6 +234,11 @@ public static class DataStream
                 }
                 case Command.ReadScreen:
                     MustBeLast("READ SCREEN");
+                    result.Requests.Add(new HostRequest.ReadScreen());
+                    break;
+                case Command.ReadScreenToPrint:
+                    // Only GUI-like characters would differ from READ SCREEN, and this display has none (15-109).
+                    MustBeLast("READ SCREEN TO PRINT");
                     result.Requests.Add(new HostRequest.ReadScreen());
                     break;
                 case Command.ReadImmediate:
@@ -492,10 +500,14 @@ public static class DataStream
                 }
                 case Order.Wdsf:
                 {
+                    // Windows, selection fields and scroll bars: the enhanced interface (Enhanced.cs).
                     var header = reader.PeekBytes(4);
                     var length = (header[0] << 8) | header[1];
-                    result.Events.Add(new ScreenEvent.Unsupported($"WDSF structured field {Hex(header[2])} {Hex(header[3])}"));
-                    reader.Bytes(length);
+                    if (length < 4)
+                    {
+                        throw new StreamError(NegativeResponse.StructuredFieldNotValid, $"structured field length {length} is not valid");
+                    }
+                    Enhanced.Apply(screen, reader.Bytes(length), result);
                     break;
                 }
                 case Order.Sf:

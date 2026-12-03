@@ -398,6 +398,7 @@ public sealed class SeedRunner(IReadOnlyList<HostConnection> seed, IDbContextFac
         IsDemo = c.IsDemo,
         Enabled = c.Enabled,
         UsePortMapper = c.UsePortMapper,
+        Enhanced = c.Enhanced,
         Grants = c.Grants.Select(g => new ConnectionGrant
         {
             PrincipalType = g.PrincipalType,
