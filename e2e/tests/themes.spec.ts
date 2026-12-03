@@ -37,7 +37,9 @@ test.describe('themes', () => {
   test('each session has its own theme, and light or dark is the whole app’s, kept for the user', async ({
     browser,
   }) => {
-    const page = await (await browser.newContext()).newPage();
+    // Reduced motion turns off the terminal's background fade, so a colour read just after a
+    // theme change is the theme's own and not a step of the fade from the last one.
+    const page = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
     await signIn(page, 'themes.one@example.com');
     await endSessions(page);
     await page.goto('/');
