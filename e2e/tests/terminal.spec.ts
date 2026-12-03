@@ -292,14 +292,16 @@ test.describe('terminal', () => {
   });
 
   test('in a short window the menu scrolls and stays on screen', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 480 });
+    // Short enough that the menu (its user, the session log, help and sign out) overflows.
+    const height = 240;
+    await page.setViewportSize({ width: 1280, height });
     await signIn(page, 'terminal.short@example.com');
     await connect(page, 'Fake IBM i');
     await page.click('#bar-menu summary');
     const panel = page.locator('#bar-menu .bar-menu-panel');
     await expect(panel).toBeVisible();
     const box = (await panel.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(480);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
     expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     // The last item is still reachable.
     const signOut = panel.getByText('Sign out');

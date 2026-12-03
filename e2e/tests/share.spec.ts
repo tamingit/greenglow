@@ -241,8 +241,11 @@ test.describe('sharing', () => {
     const helper = await person(browser, 'share.left@example.com');
     await helper.goto(link);
     await expectScreen(helper, /IBM i Main Menu/);
-    // The Share panel counts them once the page knows.
-    await page.locator('.side-tab', { hasText: 'Share' }).click();
+    // The Share panel, still open from sharing, counts them once the page knows.
+    await expect(page.locator('.side-tab[data-side="sharing"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await expect(
       page
         .getByRole('complementary', { name: 'Sharing' })
@@ -274,7 +277,9 @@ test.describe('sharing', () => {
     await page.keyboard.press('Escape');
     const helper = await person(browser, 'panel.helper@example.com');
 
-    // Alt+S opens the panel beside the screen.
+    // Sharing opened the panel; its × closes it, and Alt+S opens it again beside the screen.
+    await page.getByRole('button', { name: 'Close sharing panel' }).click();
+    await expect(page.getByRole('complementary', { name: 'Sharing' })).toBeHidden();
     await page.locator('#terminal').focus();
     await page.keyboard.press('Alt+S');
     const panel = page.getByRole('complementary', { name: 'Sharing' });
