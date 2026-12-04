@@ -176,7 +176,10 @@ const softKeyboard = new SoftKeyboard({
 
 /** Puts the keys on the screen, keeping a touch screen's on-screen keyboard up if it is. */
 function focusScreen(): void {
-  if (softKeyboard.open) softKeyboard.focus();
+  // While Disconnect asks, the question covers the screen and has the keys (Esc is Stay
+  // connected), even when a dialog it came from closes after it (Session options' close event).
+  if (active.connected && active.confirming) offline.focus();
+  else if (softKeyboard.open) softKeyboard.focus();
   else terminal.focus();
 }
 const offline = new Offline(terminal, {
