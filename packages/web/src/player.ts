@@ -162,6 +162,13 @@ function holds(d: HodDescriptor, snapshot: ScreenSnapshot): boolean {
   }
 }
 
+/** Whether `snapshot` is one of the screens `macro` starts on, with the keyboard free. */
+export function startsOn(macro: HodMacro, snapshot: ScreenSnapshot): boolean {
+  return (
+    snapshot.keyboard !== 'locked' && macro.screens.some((s) => s.entry && matches(s, snapshot))
+  );
+}
+
 /** Plays `macro` through `host`. */
 export async function playMacro(macro: HodMacro, host: PlayerHost): Promise<PlayResult> {
   const result: PlayResult = { done: false, screens: 0, skipped: [] };

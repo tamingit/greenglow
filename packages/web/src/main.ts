@@ -36,8 +36,8 @@ import { MacrosPanel } from './macros.ts';
 import { PrinterPanel, type PrinterSystem } from './printer.ts';
 import { FilesPanel } from './files.ts';
 import { MacroRecorder } from './recorder.ts';
-import { parseHodMacro, writeHodMacro } from './hodmacro.ts';
-import { playMacro, type PlayerHost } from './player.ts';
+import { parseHodMacro, writeHodMacro, type HodMacro } from './hodmacro.ts';
+import { playMacro, startsOn, type PlayerHost } from './player.ts';
 import { UserFeed } from './userfeed.ts';
 import { loadTheme, openThemeDialog, ownColorsKey, saveTheme } from './themes.ts';
 import { AppearanceState, choiceIsStored, type AppearanceChoice } from './appearance.ts';
@@ -301,9 +301,20 @@ interface Tab {
   saved: SavedSession | undefined;
   /**
    * The macro its saved session plays once past the sign-on screen, until it plays. It plays on
-   * the active tab only, so a tab in the background plays it when it is next shown.
+   * the active tab only, so a tab in the background plays it when it is next shown, and only on
+   * a screen it starts on (an MFA prompt after sign-on comes first for some users).
    */
-  startup: { id: string; name: string } | undefined;
+  startup: Startup | undefined;
+}
+
+/** A saved session's macro waiting to play: once loaded, `macro`; `signedAt`, when the session signed on. */
+interface Startup {
+  id: string;
+  name: string;
+  macro?: HodMacro;
+  loading?: boolean;
+  signedAt?: number;
+  told?: boolean;
 }
 
 let nextTabId = 1;
@@ -797,12 +808,11 @@ function listener(tab: Tab, label: string, target = label): SessionListener {
     screen(snapshot, title, signedOn) {
       if (!current()) return;
       const signedOff = tab.signedOn && !signedOn;
-      const signedIn = !tab.signedOn && signedOn;
       tab.signedOn = signedOn;
       show(tab, snapshot, title);
       tab.screenWaiter?.(snapshot);
       if (signedOff) closeSignedOff(tab, label);
-      if (signedIn) playStartup(tab);
+      if (tab.signedOn && tab.startup) playStartup(tab);
     },
     event(event) {
       if (!current()) return;
@@ -1146,16 +1156,52 @@ async function connect(
   if (tab === active) focusScreen();
 }
 
+/** How long after sign-on a saved session's macro waits for a screen it starts on. */
+const STARTUP_WAIT_MS = 10 * 60_000;
+
 /**
  * A saved session's macro, once its tab is past the sign-on screen: the user asked for it when
  * they saved the session, so it plays as if they had pressed ▶ (Esc stops it). Only on the active
- * tab, and once.
+ * tab, once, and on a screen the macro starts on: a screen between sign-on and that one (an MFA
+ * prompt, which not every user gets) is left to the user, and the macro plays after it. It gives
+ * up when no such screen shows within STARTUP_WAIT_MS of sign-on.
  */
 function playStartup(tab: Tab): void {
-  if (!tab.startup || tab !== active || !tab.signedOn || playing) return;
-  const macro = tab.startup;
-  tab.startup = undefined;
-  void playById(macro);
+  const startup = tab.startup;
+  if (!startup || !tab.signedOn) return;
+  startup.signedAt ??= Date.now();
+  if (tab !== active || playing) return;
+  if (!startup.macro) {
+    if (startup.loading) return;
+    startup.loading = true;
+    void loadMacro(startup.id).then((macro) => {
+      if (tab.startup !== startup) return;
+      startup.loading = false;
+      if (typeof macro === 'string') {
+        tab.startup = undefined;
+        setStatus(`${startup.name} didn’t play: ${macro}`, 'warn', tab);
+      } else {
+        startup.macro = macro;
+        playStartup(tab);
+      }
+    });
+    return;
+  }
+  const screen = tab.session?.screen;
+  if (screen && startsOn(startup.macro, screen)) {
+    tab.startup = undefined;
+    void playById(startup, startup.macro);
+  } else if (Date.now() - startup.signedAt > STARTUP_WAIT_MS) {
+    tab.startup = undefined;
+    setStatus(
+      `${startup.name} didn’t play: the screen it starts on didn’t show within 10 minutes of sign-on.`,
+      'warn',
+      tab,
+    );
+  } else if (!startup.told) {
+    startup.told = true;
+    logLine(`${startup.name} plays when the screen it starts on shows.`, tab);
+  }
 }
 
 /**
@@ -1536,7 +1582,18 @@ const macroKeys = new Map<string, { id: string; name: string }>();
 // its keys go to the host as theirs. Their own keys wait meanwhile, and Esc stops it.
 let playing: { cancel: boolean; wake: (() => void) | undefined } | undefined;
 
-async function playById(info: { id: string; name: string }): Promise<void> {
+/** A macro from the server, parsed; else why it can't be played. */
+async function loadMacro(id: string): Promise<HodMacro | string> {
+  try {
+    const { content } = await api<{ content: string }>('GET', `api/macros/${id}`);
+    return parseHodMacro(content);
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+
+/** Plays a macro on the active tab: `loaded` when it is to hand, else it is fetched. */
+async function playById(info: { id: string; name: string }, loaded?: HodMacro): Promise<void> {
   const tab = active;
   if (playing) return;
   if (!tab.connected || !tab.session?.screen) {
@@ -1544,14 +1601,7 @@ async function playById(info: { id: string; name: string }): Promise<void> {
     return;
   }
   if (!mayType()) return;
-  let macro;
-  try {
-    const { content } = await api<{ content: string }>('GET', `api/macros/${info.id}`);
-    macro = parseHodMacro(content);
-  } catch (error) {
-    macros.say((error as Error).message);
-    return;
-  }
+  const macro = loaded ?? (await loadMacro(info.id));
   if (typeof macro === 'string') {
     macros.say(macro);
     return;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HodMacro } from '../src/hodmacro.ts';
-import { keysOf, matches, playMacro, type PlayerHost } from '../src/player.ts';
+import { keysOf, matches, playMacro, startsOn, type PlayerHost } from '../src/player.ts';
 import type { Key, ScreenSnapshot } from '../src/protocol/index.ts';
 import { MacroRecorder } from '../src/recorder.ts';
 import { FFW, ic, sba, sf, show, text } from './screens.ts';
@@ -77,6 +77,19 @@ describe('playing a macro', () => {
     expect(matches(first, signOn)).toBe(true);
     expect(matches(first, menu)).toBe(false);
     expect(matches(last, menu)).toBe(true);
+  });
+
+  it('knows the screens a macro starts on, with the keyboard free, so one after sign-on waits for its screen', () => {
+    const recorder = new MacroRecorder('From the menu');
+    recorder.key({ type: 'character', char: '1' }, menu);
+    recorder.key({ type: 'function', name: 'Enter' }, menu);
+    const macro = recorder.finish(signOn);
+    const code = show(
+      [sba(1, 20), white('Verification'), sba(10, 40), sf(FFW.numeric, 0x24, 6), ic(10, 41)].flat(),
+    ).screen;
+    expect(startsOn(macro, menu)).toBe(true);
+    expect(startsOn(macro, code)).toBe(false);
+    expect(startsOn(macro, { ...menu, keyboard: 'locked' })).toBe(false);
   });
 
   it('plays a recorded sign-on, asking for the password', async () => {
